@@ -220,10 +220,24 @@ class InstitucionController extends Controller
             'nombre'    => ['required', 'string', 'max:150'],
             'tipo'      => ['required', Rule::in(Institucion::TIPOS)],
             'direccion' => ['nullable', 'string', 'max:150'],
+
+            // Diseño de exportación (Excel / PDF)
+            'encabezado'          => ['nullable', 'string', 'max:120'],
+            'logo'                => ['nullable', 'image', 'max:2048'],
         ]);
 
         $datos['nombre']    = mb_strtoupper(trim($datos['nombre']));
         $datos['direccion'] = isset($datos['direccion']) ? trim($datos['direccion']) : null;
+
+        $limpiar = fn ($v) => ($v = trim((string) $v)) === '' ? null : $v;
+        $datos['encabezado'] = $limpiar($datos['encabezado'] ?? null);
+
+        $datos['mostrar_logo_drelm'] = $request->boolean('mostrar_logo_drelm');
+
+        unset($datos['logo']);
+        if ($request->hasFile('logo')) {
+            $datos['logo_ruta'] = $request->file('logo')->store('logos', 'public');
+        }
 
         return $datos;
     }

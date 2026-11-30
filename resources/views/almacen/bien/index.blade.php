@@ -473,9 +473,15 @@
             });
         }
 
+        const btnLimpiarFiltros = document.getElementById('btnLimpiarFiltrosBien');
+        const btnLimpiarBusq    = document.getElementById('btnLimpiarBuscar');
+
         if (selProg) selProg.addEventListener('change', actualizarEnlacesExportar);
         if (selSala) selSala.addEventListener('change', actualizarEnlacesExportar);
         if (txtBusq) txtBusq.addEventListener('input', actualizarEnlacesExportar);
+        if (btnLimpiarFiltros) btnLimpiarFiltros.addEventListener('click', () => setTimeout(actualizarEnlacesExportar, 0));
+        if (btnLimpiarBusq) btnLimpiarBusq.addEventListener('click', () => setTimeout(actualizarEnlacesExportar, 0));
+        actualizarEnlacesExportar();
 
         const formImportar = document.getElementById('formImportarBienExcel');
         if (!formImportar) return;

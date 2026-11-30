@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Bien;
 use App\Models\Estado;
 use App\Models\Grupo;
+use App\Models\Institucion;
 use App\Models\Marca;
 use App\Models\Modelo;
 use App\Models\Sala;
@@ -181,12 +182,30 @@ class BienExcelService
         ];
     }
 
-    public function exportar(iterable $bienes, array $metadatos = []): StreamedResponse
+    /**
+     * Sin institución (superusuario en vista global) => diseño propio del superusuario.
+     * Con institución (la elegida abajo a la izquierda, o la del usuario) => diseño de esa institución.
+     */
+    public function exportar(iterable $bienes, array $metadatos = [], ?Institucion $institucion = null): StreamedResponse
     {
-        $listaBienes   = collect($bienes);
-        $nombreArchivo = 'INVENTARIO_BIENES_' . date('Y_m_d_His') . '.xlsx';
+        $listaBienes = collect($bienes);
 
-        return $this->generarDesdePlantillaOficial($listaBienes, $metadatos, $nombreArchivo);
+        if ($institucion === null) {
+            return $this->generarFormatoSuperusuario(
+                $listaBienes,
+                'INVENTARIO_GENERAL_SISIN_' . date('Y_m_d_His') . '.xlsx'
+            );
+        }
+
+        $slug = preg_replace('/[^A-Z0-9]+/', '_', mb_strtoupper(\Illuminate\Support\Str::ascii($institucion->nombre)));
+        $nombreArchivo = 'INVENTARIO_' . trim(mb_substr($slug, 0, 40), '_') . '_' . date('Y_m_d_His') . '.xlsx';
+
+        return $this->generarDesdePlantillaOficial(
+            $listaBienes,
+            $metadatos,
+            $nombreArchivo,
+            $institucion->formatoExportacion()
+        );
     }
 
     public function descargarPlantilla(): StreamedResponse
@@ -198,7 +217,7 @@ class BienExcelService
         );
     }
 
-    private function generarDesdePlantillaOficial($listaBienes, array $metadatos, string $nombreArchivo): StreamedResponse
+    private function generarDesdePlantillaOficial($listaBienes, array $metadatos, string $nombreArchivo, ?array $formato = null): StreamedResponse
     {
         $rutaPlantilla = storage_path('app/plantillas/formato_inventario.xlsx');
         $spreadsheet   = null;
@@ -237,11 +256,11 @@ class BienExcelService
         $sheet->getColumnDimension('L')->setWidth(42);
 
         // Construir tarjeta única con marco redondeado + escudo J.C. Tello + texto I.E.S.T.P. JULIO CÉSAR TELLO
-        $textoEnImagen = $this->construirTarjetaInstituto($sheet);
+        $textoEnImagen = $this->construirTarjetaInstituto($sheet, $formato);
 
         if (! $textoEnImagen) {
             $sheet->mergeCells('H2:H5');
-            $sheet->setCellValue('H2', "I.E.S.T.P.\nJULIO CÉSAR\nTELLO");
+            $sheet->setCellValue('H2', implode("\n", $formato['lineas'] ?? ['I.E.S.T.P.', 'JULIO CÉSAR', 'TELLO']));
             $sheet->getStyle('H2:H5')->applyFromArray([
                 'font'      => ['name' => 'Times New Roman', 'size' => 10, 'bold' => true],
                 'alignment' => [
@@ -273,6 +292,13 @@ class BienExcelService
                 ],
             ],
         ]);
+
+        // Datos del responsable propios de la institución (sin formato = plantilla oficial tal cual)
+        if ($formato !== null) {
+            foreach (['G7', 'J7', 'G9', 'J9'] as $celda) {
+                $sheet->setCellValue($celda, '');
+            }
+        }
 
         // Fecha de entrega (G11) y Sala (J11:L11)
         $sheet->setCellValue('G11', $fechaHoy);
@@ -363,28 +389,30 @@ class BienExcelService
             ]);
         }
 
+        // Solo la plantilla oficial lleva firmas; el diseño de cada institución no.
+        $firmas = $formato === null ? $this->firmasPlantillaOficial() : [];
+
         $filaFirmasLaterales = $filaNota + 5;
-        $sheet->mergeCells("B{$filaFirmasLaterales}:F" . ($filaFirmasLaterales + 2));
-        $sheet->setCellValue("B{$filaFirmasLaterales}", "----------------------------------------------\nGutierrez Chura Luis Alberto\nAsistente de Computación e informática\nTurno Nocturno");
-        $sheet->getStyle("B{$filaFirmasLaterales}:F" . ($filaFirmasLaterales + 2))->applyFromArray([
-            'font'      => ['name' => 'Times New Roman', 'size' => 10, 'bold' => true],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
-        ]);
+        $filaFirmaCentral    = $filaFirmasLaterales + 3;
+        $total               = count($firmas);
 
-        $sheet->mergeCells("J{$filaFirmasLaterales}:L" . ($filaFirmasLaterales + 2));
-        $sheet->setCellValue("J{$filaFirmasLaterales}", "-----------------------------------------------\nSegundo Teodulo Sanchez Rodriguez\nAsistente de Computación e informática\nTurno Diurno");
-        $sheet->getStyle("J{$filaFirmasLaterales}:L" . ($filaFirmasLaterales + 2))->applyFromArray([
-            'font'      => ['name' => 'Times New Roman', 'size' => 10, 'bold' => true],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
-        ]);
+        // 3 firmas: izquierda / centro / derecha. 2: izquierda y derecha. 1: centro.
+        $posiciones = $total === 0 ? [] : match (true) {
+            $total >= 3 => [['B', 'F', $filaFirmasLaterales], ['G', 'I', $filaFirmaCentral], ['J', 'L', $filaFirmasLaterales]],
+            $total === 2 => [['B', 'F', $filaFirmasLaterales], ['J', 'L', $filaFirmasLaterales]],
+            default      => [['G', 'I', $filaFirmasLaterales]],
+        };
 
-        $filaFirmaCentral = $filaFirmasLaterales + 3;
-        $sheet->mergeCells("G{$filaFirmaCentral}:I" . ($filaFirmaCentral + 2));
-        $sheet->setCellValue("G{$filaFirmaCentral}", "-------------------------------------------\nMg. Miguel Mauro Culi Janampa\nCoordinador del Area Académica Computación e Informática");
-        $sheet->getStyle("G{$filaFirmaCentral}:I" . ($filaFirmaCentral + 2))->applyFromArray([
-            'font'      => ['name' => 'Times New Roman', 'size' => 10, 'bold' => true],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
-        ]);
+        foreach (array_slice($firmas, 0, 3) as $i => $firma) {
+            [$colIni, $colFin, $fila] = $posiciones[$i];
+            $rango = "{$colIni}{$fila}:{$colFin}" . ($fila + 2);
+            $sheet->mergeCells($rango);
+            $sheet->setCellValue("{$colIni}{$fila}", "----------------------------------------------\n" . $firma['nombre'] . "\n" . ($firma['cargo'] ?? ''));
+            $sheet->getStyle($rango)->applyFromArray([
+                'font'      => ['name' => 'Times New Roman', 'size' => 10, 'bold' => true],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+            ]);
+        }
 
         $sheet->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
@@ -405,7 +433,7 @@ class BienExcelService
      * Genera una única imagen PNG con el marco redondeado, el escudo del I.E.S.T.P. Julio César Tello
      * y el texto institucional centrado dentro del marco, evitando que se superpongan o desalineen.
      */
-    private function construirTarjetaInstituto($sheet): bool
+    private function construirTarjetaInstituto($sheet, ?array $formato = null): bool
     {
         if (! function_exists('imagecreatetruecolor')) {
             return false;
@@ -423,13 +451,20 @@ class BienExcelService
             $coord  = $drawing->getCoordinates();
 
             if ($nombre === '13 Imagen' || $coord === 'G2') {
-                $data = @file_get_contents($drawing->getPath());
-                if ($data !== false) {
-                    $logoBin = $data;
+                // Con diseño de institución se usa SU logo; sin él, no se muestra ninguno (nunca el de otra institución).
+                if ($formato === null) {
+                    $data = @file_get_contents($drawing->getPath());
+                    if ($data !== false) {
+                        $logoBin = $data;
+                    }
+                } else {
+                    $logoBin = $formato['logo'] ?? null;
                 }
                 $indicesQuitar[] = $idx;
             } elseif ($nombre === '7 Imagen' || $coord === 'F1') {
                 $indicesQuitar[] = $idx;
+            } elseif ($formato !== null && empty($formato['logo_drelm']) && ($nombre === '3 Imagen' || $coord === 'B2')) {
+                $indicesQuitar[] = $idx; // logo DRELM/MINEDU solo si la institución lo activó
             }
         }
 
@@ -495,8 +530,9 @@ class BienExcelService
 
         $textoDibujado = false;
         if ($fuente !== null && function_exists('imagettftext')) {
-            $lineas   = ['I.E.S.T.P.', 'JULIO CÉSAR', 'TELLO'];
-            $fontSize = 19;
+            $lineas   = $formato['lineas'] ?? ['I.E.S.T.P.', 'JULIO CÉSAR', 'TELLO'];
+            $lineas   = array_slice($lineas, 0, 4);
+            $fontSize = count($lineas) >= 4 ? 14 : (count($lineas) === 3 ? 19 : 22);
             $gap      = 12;
             $alturas  = [];
             $anchos   = [];
@@ -509,10 +545,10 @@ class BienExcelService
 
             $altoTotal = array_sum($alturas) + $gap * (count($lineas) - 1);
             $y         = (int) (($h - $altoTotal) / 2) + $alturas[0];
-            $centroX   = 385;
+            $centroX   = $logoBin !== null ? 385 : (int) ($w / 2);
 
             foreach ($lineas as $i => $linea) {
-                $x = (int) ($centroX - ($anchos[$i] / 2));
+                $x = max(8, (int) ($centroX - ($anchos[$i] / 2)));
                 imagettftext($img, $fontSize, 0, $x, $y, $negro, $fuente, $linea);
                 if (isset($alturas[$i + 1])) {
                     $y += $alturas[$i + 1] + $gap;
@@ -547,6 +583,155 @@ class BienExcelService
         imagefilledellipse($img, $x2 - $radio, $y1 + $radio, $diametro, $diametro, $color);
         imagefilledellipse($img, $x1 + $radio, $y2 - $radio, $diametro, $diametro, $color);
         imagefilledellipse($img, $x2 - $radio, $y2 - $radio, $diametro, $diametro, $color);
+    }
+
+    private function firmasPlantillaOficial(): array
+    {
+        return [
+            ['nombre' => 'Gutierrez Chura Luis Alberto', 'cargo' => "Asistente de Computación e informática\nTurno Nocturno"],
+            ['nombre' => 'Mg. Miguel Mauro Culi Janampa', 'cargo' => 'Coordinador del Area Académica Computación e Informática'],
+            ['nombre' => 'Segundo Teodulo Sanchez Rodriguez', 'cargo' => "Asistente de Computación e informática\nTurno Diurno"],
+        ];
+    }
+
+    /**
+     * Diseño propio del SUPERUSUARIO (vista global): reporte general de SISIN, sin cabecera ni firmas
+     * de ninguna institución, con las columnas Institución y Programa para poder comparar entre ellas.
+     */
+    private function generarFormatoSuperusuario($listaBienes, string $nombreArchivo): StreamedResponse
+    {
+        $spreadsheet = new Spreadsheet();
+        $sheet       = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('INVENTARIO GENERAL');
+        $sheet->getSheetView()->setView(SheetView::SHEETVIEW_NORMAL);
+
+        $verde      = '0F5132';
+        $verdeClaro = 'D1E7DD';
+        $columnas   = [
+            'A' => ['N°', 6], 'B' => ['INSTITUCIÓN', 30], 'C' => ['PROGRAMA DE ESTUDIOS', 30], 'D' => ['SALA', 28],
+            'E' => ['GRUPO', 22], 'F' => ['CBI', 13], 'G' => ['DESCRIPCIÓN DEL BIEN', 40], 'H' => ['TIPO', 22],
+            'I' => ['MARCA', 16], 'J' => ['MODELO', 18], 'K' => ['SERIE/MEDIDA', 22], 'L' => ['ESTADO', 12],
+            'M' => ['OTRAS ESPECIFICACIONES', 40],
+        ];
+        foreach ($columnas as $col => [, $ancho]) {
+            $sheet->getColumnDimension($col)->setWidth($ancho);
+        }
+
+        // Título
+        $sheet->mergeCells('A1:M1');
+        $sheet->setCellValue('A1', 'SISIN - INVENTARIO GENERAL DE BIENES');
+        $sheet->getStyle('A1:M1')->applyFromArray([
+            'font'      => ['name' => 'Arial', 'size' => 16, 'bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            'fill'      => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $verde]],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(34);
+
+        // Datos del reporte
+        $instituciones = $listaBienes->pluck('institucion_nombre')->filter()->unique()->count();
+        $resumen = [
+            3 => ['Reporte emitido por', 'SUPERUSUARIO'],
+            4 => ['Fecha de emisión', date('d/m/Y H:i')],
+            5 => ['Instituciones incluidas', (string) $instituciones],
+            6 => ['Total de bienes', (string) $listaBienes->count()],
+        ];
+        foreach ($resumen as $fila => [$etiqueta, $valor]) {
+            $sheet->mergeCells("A{$fila}:C{$fila}");
+            $sheet->setCellValue("A{$fila}", $etiqueta);
+            $sheet->mergeCells("D{$fila}:F{$fila}");
+            $sheet->setCellValueExplicit("D{$fila}", $valor, DataType::TYPE_STRING);
+            $sheet->getStyle("A{$fila}")->applyFromArray([
+                'font' => ['name' => 'Arial', 'size' => 10, 'bold' => true],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $verdeClaro]],
+            ]);
+            $sheet->getStyle("A{$fila}:F{$fila}")->applyFromArray([
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '9CA3AF']]],
+            ]);
+            $sheet->getStyle("D{$fila}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        }
+
+        // Encabezados de la tabla
+        $filaHead = 8;
+        foreach ($columnas as $col => [$texto]) {
+            $sheet->setCellValue("{$col}{$filaHead}", $texto);
+        }
+        $sheet->getStyle("A{$filaHead}:M{$filaHead}")->applyFromArray([
+            'font'      => ['name' => 'Arial', 'size' => 10, 'bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+            'fill'      => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $verde]],
+            'borders'   => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '000000']]],
+        ]);
+        $sheet->getRowDimension($filaHead)->setRowHeight(28);
+
+        // Filas
+        $fila = $filaHead + 1;
+        $item = 1;
+        foreach ($listaBienes as $b) {
+            $cbi = (string) ($b->cbi ?? '');
+            $sheet->setCellValue("A{$fila}", $item++);
+            $sheet->setCellValue("B{$fila}", (string) ($b->institucion_nombre ?? ''));
+            $sheet->setCellValue("C{$fila}", (string) ($b->programa_estudio_nombre ?? ''));
+            $sheet->setCellValue("D{$fila}", (string) ($b->sala_nombre ?? ''));
+            $sheet->setCellValue("E{$fila}", (string) ($b->grupo_nombre ?? ''));
+            $sheet->setCellValueExplicit("F{$fila}", $cbi, DataType::TYPE_STRING);
+            $sheet->setCellValue("G{$fila}", (string) ($b->descripcion ?? ''));
+            $sheet->setCellValue("H{$fila}", (string) ($b->tipo_nombre ?? ''));
+            $sheet->setCellValue("I{$fila}", (string) ($b->marca_nombre ?: 'S/M'));
+            $sheet->setCellValue("J{$fila}", (string) ($b->modelo_nombre ?: 'S/M'));
+            $sheet->setCellValueExplicit("K{$fila}", (string) ($b->serie_medida ?: 'S/SERIE'), DataType::TYPE_STRING);
+            $sheet->setCellValue("L{$fila}", mb_strtoupper((string) ($b->estado_nombre ?? ''), 'UTF-8'));
+            $sheet->setCellValue("M{$fila}", (string) ($b->otras_especificaciones ?? ''));
+            $fila++;
+        }
+
+        $ultima = max($fila - 1, $filaHead + 1);
+        $sheet->getStyle("A" . ($filaHead + 1) . ":M{$ultima}")->applyFromArray([
+            'font'      => ['name' => 'Arial', 'size' => 9],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+            'borders'   => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'BFBFBF']]],
+        ]);
+        foreach (['B', 'C', 'D', 'E', 'G', 'H', 'M'] as $col) {
+            $sheet->getStyle("{$col}" . ($filaHead + 1) . ":{$col}{$ultima}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        }
+
+        if ($listaBienes->isEmpty()) {
+            $sheet->mergeCells("A" . ($filaHead + 1) . ":M" . ($filaHead + 1));
+            $sheet->setCellValue("A" . ($filaHead + 1), 'No existen bienes registrados para el filtro seleccionado.');
+        }
+
+        // Resumen por institución al pie
+        $filaPie = $ultima + 2;
+        $sheet->setCellValue("B{$filaPie}", 'RESUMEN POR INSTITUCIÓN');
+        $sheet->getStyle("B{$filaPie}:C{$filaPie}")->applyFromArray([
+            'font' => ['name' => 'Arial', 'size' => 10, 'bold' => true],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $verdeClaro]],
+        ]);
+        $sheet->setCellValue("C{$filaPie}", 'CANTIDAD DE BIENES');
+        foreach ($listaBienes->groupBy('institucion_nombre') as $nombre => $items) {
+            $filaPie++;
+            $sheet->setCellValue("B{$filaPie}", (string) $nombre);
+            $sheet->setCellValue("C{$filaPie}", $items->count());
+            $sheet->getStyle("C{$filaPie}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        }
+
+        $sheet->freezePane('A' . ($filaHead + 1));
+        if (! $listaBienes->isEmpty()) {
+            $sheet->setAutoFilter("A{$filaHead}:M{$ultima}");
+        }
+        $sheet->getPageSetup()
+            ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
+            ->setPaperSize(PageSetup::PAPERSIZE_A4)
+            ->setFitToWidth(1)
+            ->setFitToHeight(0);
+        $sheet->getPageSetup()->setFitToPage(true);
+        $sheet->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd($filaHead, $filaHead);
+        $sheet->getSheetView()->setZoomScale(90);
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            (new Xlsx($spreadsheet))->save('php://output');
+        }, $nombreArchivo, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     /**

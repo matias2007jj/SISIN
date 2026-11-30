@@ -1,18 +1,8 @@
 @php
-    $logoDrelmBase64 = '';
-    $logoJctBase64   = '';
-    $rutaXlsx        = storage_path('app/plantillas/formato_inventario.xlsx');
-
-    if (file_exists($rutaXlsx) && class_exists(\ZipArchive::class)) {
-        $zip = new \ZipArchive();
-        if ($zip->open($rutaXlsx) === true) {
-            $drelmBin = $zip->getFromName('xl/media/514d07f5abc6d2200c69b30a2f1cf3f4.gif');
-            $jctBin   = $zip->getFromName('xl/media/f885cfaae31043b10884d768bb20ea8c.jpeg');
-            if ($drelmBin !== false) $logoDrelmBase64 = 'data:image/gif;base64,' . base64_encode($drelmBin);
-            if ($jctBin !== false)   $logoJctBase64   = 'data:image/jpeg;base64,' . base64_encode($jctBin);
-            $zip->close();
-        }
-    }
+    // Diseño de la institución (texto del encabezado y logo) viene de $formato
+    $mime = fn (?string $bin) => $bin === null ? '' : 'data:' . (str_starts_with($bin, 'GIF') ? 'image/gif' : (str_starts_with($bin, "\x89PNG") ? 'image/png' : 'image/jpeg')) . ';base64,' . base64_encode($bin);
+    $logoDrelmBase64 = $mime($formato['logo_drelm'] ?? null);
+    $logoJctBase64   = $mime($formato['logo'] ?? null);
 @endphp
 <!DOCTYPE html>
 <html lang="es">
@@ -39,12 +29,10 @@
             <td class="col-top-centro">
                 <div class="instituto-pill">
                     @if ($logoJctBase64)
-                        <img src="{{ $logoJctBase64 }}" alt="IESTP Julio César Tello" class="logo-jct">
+                        <img src="{{ $logoJctBase64 }}" alt="{{ $formato['nombre'] }}" class="logo-jct">
                     @endif
                     <div class="instituto-texto">
-                        I.E.S.T.P.<br>
-                        JULIO CÉSAR<br>
-                        TELLO
+                        {!! implode('<br>', array_map('e', $formato['lineas'])) !!}
                     </div>
                 </div>
             </td>
@@ -60,16 +48,16 @@
     <table class="meta-table">
         <tr>
             <td class="meta-col-lbl-izq">Docente responsable</td>
-            <td colspan="2" class="meta-box">Mg. Miguel Mauro Culi Janampa</td>
+            <td colspan="2" class="meta-box"></td>
             <td class="meta-col-lbl-der">Cargo</td>
-            <td class="meta-col-val-der meta-box">Coordinador del Area Académica Computación e Informática</td>
+            <td class="meta-col-val-der meta-box"></td>
         </tr>
         <tr class="meta-sep"><td colspan="5"></td></tr>
         <tr>
             <td class="meta-col-lbl-izq">Responsable de entrega</td>
-            <td colspan="2" class="meta-box">Segundo Teodulo Sanchez Rodriguez / Luis Alberto Gutierrez Chura</td>
+            <td colspan="2" class="meta-box"></td>
             <td class="meta-col-lbl-der">Cargo</td>
-            <td class="meta-col-val-der meta-box">Asistente del area de Computación e Informática - T1 - T2</td>
+            <td class="meta-col-val-der meta-box"></td>
         </tr>
         <tr class="meta-sep"><td colspan="5"></td></tr>
         <tr>
@@ -130,30 +118,6 @@
         NOTA : En caso de robo, extravío o deterioro, el servidor deberá dar cuenta a su jefe adjuntando la correspondiente denuncia policial del hecho, caso contrario asumirá la responsabilidad de reparación y/o reposición del bien.
     </div>
 
-    <table class="firmas">
-        <tr>
-            <td class="firma-lateral">
-                <div class="linea-firma">
-                    Gutierrez Chura Luis Alberto<br>
-                    Asistente de Computación e informática<br>
-                    Turno Nocturno
-                </div>
-            </td>
-            <td class="firma-central">
-                <div class="linea-firma">
-                    Mg. Miguel Mauro Culi Janampa<br>
-                    Coordinador del Area Académica Computación e Informática
-                </div>
-            </td>
-            <td class="firma-lateral">
-                <div class="linea-firma">
-                    Segundo Teodulo Sanchez Rodriguez<br>
-                    Asistente de Computación e informática<br>
-                    Turno Diurno
-                </div>
-            </td>
-        </tr>
-    </table>
 
     <script>
         window.addEventListener('load', () => {

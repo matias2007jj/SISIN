@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Bien;
+use App\Models\Institucion;
 use App\Models\Sala;
 use App\Models\Usuario;
 use App\Services\BienExcelService;
@@ -189,13 +190,21 @@ class BienController extends Controller
 
         return $excelService->exportar($bienes, [
             'programa' => $nombrePrograma,
-        ]);
+        ], $this->institucionParaExportar());
     }
 
     public function exportarPdf(Request $request)
     {
-        
         [$bienes, $nombrePrograma] = $this->consultaExportacion($request);
+        $institucion = $this->institucionParaExportar();
+
+        // Superusuario en vista global: diseño propio del superusuario
+        if ($institucion === null) {
+            return view('almacen.bien.pdf-superusuario', [
+                'bienes'   => $bienes,
+                'fechaHoy' => date('d/m/Y H:i'),
+            ]);
+        }
 
         $salasUnicas = $bienes->pluck('sala_nombre')->filter()->unique();
         $tituloSala  = $salasUnicas->count() === 1
@@ -207,9 +216,8 @@ class BienController extends Controller
             'nombrePrograma' => $nombrePrograma,
             'tituloSala'     => $tituloSala,
             'fechaHoy'       => date('d/m/Y'),
+            'formato'        => $institucion->formatoExportacion(),
         ]);
-
-        return $this->exportarExcel($request);
     }
 
     public function importarExcel(Request $request, BienExcelService $excelService)
@@ -247,6 +255,20 @@ class BienController extends Controller
         return $excelService->descargarPlantilla();
     }
 
+    /**
+     * Institución cuyo diseño se usa al exportar:
+     *  - usuario de una institución: la suya;
+     *  - superusuario con una institución elegida (selector inferior izquierdo): esa;
+     *  - superusuario en "Todas las instituciones": null => diseño del superusuario.
+     */
+    private function institucionParaExportar(): ?Institucion
+    {
+        /** @var Usuario $user */
+        $user = Auth::user();
+
+        return $user->institucionActiva();
+    }
+
     private function consultaExportacion(Request $request): array
     {
         /** @var Usuario $user */
@@ -258,6 +280,9 @@ class BienController extends Controller
         $bienes = DB::table('bienes as b')
             ->join('salas as s', 'b.sala_id', '=', 's.id')
             ->join('programas_estudio as pe', 's.programa_estudio_id', '=', 'pe.id')
+            ->join('instituciones as i', 'pe.institucion_id', '=', 'i.id')
+            ->join('grupos as g', 'b.grupo_id', '=', 'g.id')
+            ->join('tipos as t', 'b.tipo_id', '=', 't.id')
             ->join('estados as e', 'b.estado_id', '=', 'e.id')
             ->leftJoin('marcas as m', 'b.marca_id', '=', 'm.id')
             ->leftJoin('modelos as mo', 'b.modelo_id', '=', 'mo.id')
@@ -289,11 +314,15 @@ class BienController extends Controller
                 's.nombre as sala_nombre',
                 's.programa_estudio_id',
                 'pe.nombre as programa_estudio_nombre',
+                'i.nombre as institucion_nombre',
+                'g.nombre as grupo_nombre',
+                't.nombre as tipo_nombre',
                 'm.nombre as marca_nombre',
                 'mo.nombre as modelo_nombre',
                 'b.estado_id',
                 'e.nombre as estado_nombre'
             )
+            ->orderBy('i.nombre')
             ->orderBy('s.nombre')
             ->orderBy('b.id')
             ->get();

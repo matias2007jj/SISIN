@@ -53,6 +53,8 @@
                         'tipo'      => $inst->tipo,
                         'direccion' => $inst->direccion ?? '',
                         'username'  => $admin?->username ?? '',
+                        'encabezado'          => $inst->encabezado ?? '',
+                        'mostrar_logo_drelm'  => (bool) $inst->mostrar_logo_drelm,
                     ];
                 @endphp
                 <tr class="fila-link" data-href="{{ route('instituciones.show', $inst) }}" title="Doble clic para ingresar">
@@ -100,7 +102,7 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 bg-transparent">
             <div class="mi-modal">
-                <form id="formRegistro" method="POST" action="{{ route('instituciones.store') }}"
+                <form id="formRegistro" method="POST" enctype="multipart/form-data" action="{{ route('instituciones.store') }}"
                       data-url-nuevo="{{ route('instituciones.store') }}"
                       data-titulo-nuevo="Nueva Institución" data-titulo-editar="Editar Institución">
                     @csrf
@@ -160,6 +162,28 @@
                                     <label for="password">Contraseña</label>
                                     <input type="text" id="password" name="password" maxlength="60" autocomplete="new-password" placeholder="Vacío = automática (al editar: no cambiar)">
                                 </div>
+                            </div>
+                        </div>
+
+                        <p class="asignaciones-titulo mb-2 mt-4">3. Encabezado de exportación (Excel / PDF)</p>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <div class="campo">
+                                    <label for="encabezado">Texto del encabezado (separa líneas con |)</label>
+                                    <input type="text" id="encabezado" name="encabezado" maxlength="120" placeholder="I.E.S.T.P.|JULIO CÉSAR|TELLO">
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="campo">
+                                    <label for="logo">Logo / escudo (opcional)</label>
+                                    <input type="file" id="logo" name="logo" accept="image/png,image/jpeg,image/gif">
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label class="d-flex align-items-center gap-2">
+                                    <input type="checkbox" id="mostrar_logo_drelm" name="mostrar_logo_drelm" value="1">
+                                    <span>Mostrar logo DRELM / MINEDU (arriba a la izquierda)</span>
+                                </label>
                             </div>
                         </div>
                     </div>
