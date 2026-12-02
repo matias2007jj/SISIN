@@ -68,8 +68,19 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::prefix('almacen/inventarios')->name('inventarios.')->middleware('permiso:inventarios.ver')->group(function () {
-        Route::get('/',             [InventarioController::class, 'index'])->name('index');
-        Route::get('/{inventario}', [InventarioController::class, 'show'])->name('show');
+        Route::get('/', [InventarioController::class, 'index'])->name('index');
+
+        Route::post('/', [InventarioController::class, 'store'])
+            ->middleware('permiso:inventarios.registrar')->name('store');
+        Route::get('/sala/{sala}/bienes', [InventarioController::class, 'bienesDeSala'])->name('sala.bienes');
+        Route::patch('/detalles/{detalle}/drelm', [InventarioController::class, 'actualizarDrelm'])
+            ->middleware('permiso:inventarios.registrar')->name('detalle.drelm');
+
+        Route::get('/{inventario}',                [InventarioController::class, 'show'])->name('show');
+        Route::get('/{inventario}/exportar-excel', [InventarioController::class, 'exportarExcel'])->name('exportar.excel');
+        Route::get('/{inventario}/exportar-pdf',   [InventarioController::class, 'exportarPdf'])->name('exportar.pdf');
+        Route::patch('/{inventario}/estado',       [InventarioController::class, 'cambiarEstado'])
+            ->middleware('permiso:inventarios.registrar')->name('estado');
     });
 
     Route::prefix('almacen/tablas/{catalogo}')->name('catalogo.')->middleware('permiso:catalogos.ver')->group(function () {

@@ -53,7 +53,11 @@ class InventarioDetalle extends Model
             'serie_medida'           => $bien->serie_medida,
             'estado_id'              => $bien->estado_id,
             'nombre_estado'          => $bien->estado?->nombre,
-            'otras_especificaciones' => $bien->otras_especificaciones,
+            'otras_especificaciones' => mb_substr(
+                trim(implode(' - ', array_filter([$bien->otras_especificaciones, $bien->textoPrestamo()]))),
+                0,
+                100
+            ) ?: null,
         ];
     }
 

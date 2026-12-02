@@ -141,7 +141,12 @@
                         <td><span class="badge-programa">{{ $b->programa_estudio_nombre ?? '-' }}</span></td>
                     @endif
                     <td class="text-fecha fw-bold">{{ $b->cbi }}</td>
-                    <td class="fw-semibold text-white">{{ $b->descripcion }}</td>
+                    <td class="fw-semibold text-white">
+                        {{ $b->descripcion }}
+                        @if ($b->prestado)
+                            <span class="badge bg-warning text-dark ms-1" title="{{ $b->prestado_por ? 'Prestado por: ' . $b->prestado_por : 'Bien prestado' }}">PRESTADO{{ $b->prestado_por ? ': ' . $b->prestado_por : '' }}</span>
+                        @endif
+                    </td>
                     <td>{{ $b->sala_nombre ?? '-' }}</td>
                     <td>{{ $b->grupo_nombre ?? '-' }}</td>
                     <td>{{ $b->tipo_nombre ?? '-' }}</td>
@@ -211,6 +216,16 @@
                     <a href="{{ route('bienes.plantilla.excel') }}" class="btn btn-outline-success btn-sm">
                         Descargar Plantilla Oficial
                     </a>
+                </div>
+
+                <div class="campo mb-3">
+                    <label for="programaImportarBien">Programa de estudio donde se importarán los bienes *</label>
+                    <select name="programa_estudio_id" id="programaImportarBien" required>
+                        @if (count($programasFiltro) !== 1)<option value="">Seleccione un programa...</option>@endif
+                        @foreach ($programasFiltro as $prog)
+                            <option value="{{ $prog->id }}">{{ count($programasFiltro->pluck('institucion_id')->unique()) > 1 ? ($prog->institucion_nombre ?? '') . ' - ' : '' }}{{ $prog->nombre }}</option>
+                        @endforeach
+                    </select>
                 </div>
 
                 <div class="campo">
@@ -402,6 +417,17 @@
                         <label for="otras_especificaciones">Otras Especificaciones</label>
                         <input type="text" name="otras_especificaciones" id="otras_especificaciones" maxlength="100" class="text-uppercase" placeholder="OBSERVACIONES O DETALLES ADICIONALES">
                     </div>
+
+                    <div class="col-12 campo">
+                        <label class="d-flex align-items-center gap-2 mb-0">
+                            <input type="checkbox" name="prestado" id="prestado" value="1" style="width: auto;">
+                            <span>Es un bien prestado (opcional)</span>
+                        </label>
+                    </div>
+                    <div class="col-12 campo d-none" id="bloquePrestadoPor">
+                        <label for="prestado_por">Prestado por (programa de estudio o docente)</label>
+                        <input type="text" name="prestado_por" id="prestado_por" maxlength="100" class="text-uppercase" placeholder="EJ: PROGRAMA DE ADMINISTRACION / DOCENTE JUAN PEREZ">
+                    </div>
                 </div>
             </div>
 
@@ -482,6 +508,15 @@
         if (btnLimpiarFiltros) btnLimpiarFiltros.addEventListener('click', () => setTimeout(actualizarEnlacesExportar, 0));
         if (btnLimpiarBusq) btnLimpiarBusq.addEventListener('click', () => setTimeout(actualizarEnlacesExportar, 0));
         actualizarEnlacesExportar();
+
+        const modalImp = document.getElementById('modalImportarBien');
+        if (modalImp) {
+            modalImp.addEventListener('show.bs.modal', () => {
+                const filtro = document.getElementById('filtroProgramaBien');
+                const destino = document.getElementById('programaImportarBien');
+                if (filtro && destino && filtro.value) destino.value = filtro.value;
+            });
+        }
 
         const formImportar = document.getElementById('formImportarBienExcel');
         if (!formImportar) return;

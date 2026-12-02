@@ -2,13 +2,18 @@
 
 @section('title', 'SISIN - Toma de Inventario')
 @section('titulo', 'Toma de Inventario')
+@section('boton', 'Nuevo inventario')
+@section('modal_id', 'modalInventario')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/grupo.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/modal.css') }}">
     <link rel="stylesheet" href="{{ asset('css/organizacion.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/inventario.css') }}">
 @endpush
 
 @section('contenido')
+@include('organizacion._alertas')
 @php $global = auth()->user()->esSuperusuario() && ! auth()->user()->institucionActiva(); @endphp
 
 <div class="row g-3 align-items-center justify-content-between mb-4">
@@ -46,7 +51,7 @@
                     <td>{{ $inv->nombre_sala }}</td>
                     <td class="text-fecha">{{ $inv->fecha_entrega?->format('d/m/Y') ?? '-' }}</td>
                     <td class="text-center"><span class="badge-programa">{{ $inv->detalles_count }}</span></td>
-                    <td class="text-center">{{ $inv->estado_inventario }}</td>
+                    <td class="text-center"><span class="estado-inv estado-{{ strtolower($inv->estado_inventario) }}">{{ $inv->estado_inventario }}</span></td>
                     <td class="text-center">
                         <a href="{{ route('inventarios.show', $inv) }}" class="btn btn-outline-warning btn-action-icon">Ver</a>
                     </td>
@@ -64,6 +69,125 @@
 </div>
 @endsection
 
+@section('modales')
+@if ($puedeCrear)
+@php $global = auth()->user()->esSuperusuario() && ! auth()->user()->institucionActiva(); @endphp
+<div class="modal fade" id="modalInventario" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content border-0 bg-transparent">
+            <div class="mi-modal">
+                <form id="formInventario" method="POST" action="{{ route('inventarios.store') }}"
+                      data-url-bienes="{{ route('inventarios.sala.bienes', ['sala' => '__ID__']) }}">
+                    @csrf
+
+                    <div class="modal-header">
+                        <div class="titulo">
+                            <span class="punto"></span>
+                            <h2>Nuevo inventario</h2>
+                        </div>
+                        <button type="button" class="cerrar" data-bs-dismiss="modal" aria-label="Cerrar">&times;</button>
+                    </div>
+
+                    <div class="modal-body">
+                        <p class="asignaciones-titulo mb-2">Datos generales</p>
+                        <div class="row g-3 mb-4">
+                            <div class="col-12 col-md-6">
+                                <div class="campo">
+                                    <label for="inv_programa">Programa de estudio</label>
+                                    <select id="inv_programa" name="programa_estudio_id" required>
+                                        @if ($programas->count() > 1)<option value="">Seleccione...</option>@endif
+                                        @foreach ($programas as $pr)
+                                            <option value="{{ $pr->id }}"
+                                                    data-coordinador="{{ $pr->coordinador?->nombre_completo }}"
+                                                    data-t1="{{ $pr->asistenteT1?->nombre_completo }}"
+                                                    data-t2="{{ $pr->asistenteT2?->nombre_completo }}"
+                                                    @selected((int) old('programa_estudio_id') === $pr->id)>
+                                                {{ $global ? ($pr->institucion->nombre ?? '') . ' - ' : '' }}{{ $pr->nombre }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="campo">
+                                    <label for="inv_sala">Sala</label>
+                                    <select id="inv_sala" name="sala_id" required>
+                                        <option value="">Seleccione una sala...</option>
+                                        @foreach ($programas as $pr)
+                                            @foreach ($pr->salas as $sala)
+                                                <option value="{{ $sala->id }}" data-programa="{{ $pr->id }}" @selected((int) old('sala_id') === $sala->id)>{{ $sala->nombre }}</option>
+                                            @endforeach
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="campo">
+                                    <label for="inv_serie">Inventario (año)</label>
+                                    <input type="text" id="inv_serie" name="serie" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" value="{{ old('serie', date('Y')) }}" required>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="campo">
+                                    <label for="inv_fecha">Fecha de entrega</label>
+                                    <input type="date" id="inv_fecha" name="fecha_entrega" value="{{ old('fecha_entrega') }}">
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="campo">
+                                    <label for="inv_estado">Estado</label>
+                                    <select id="inv_estado" name="estado_inventario">
+                                        <option value="ABIERTO">ABIERTO</option>
+                                        <option value="CERRADO">CERRADO</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="campo">
+                                    <label for="inv_obs">Observación</label>
+                                    <input type="text" id="inv_obs" name="observacion" maxlength="500" placeholder="Ingrese una observación" value="{{ old('observacion') }}">
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="campo"><label>Coordinador</label><input type="text" id="inv_coordinador" readonly></div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="campo"><label>Asistente T1</label><input type="text" id="inv_t1" readonly></div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="campo"><label>Asistente T2</label><input type="text" id="inv_t2" readonly></div>
+                            </div>
+                        </div>
+
+                        <p class="asignaciones-titulo mb-2">Bienes del inventario <span id="invCantidad" class="text-muted"></span></p>
+                        <div class="table-responsive tabla-bienes-inv">
+                            <table class="table table-sisin align-middle mb-0">
+                                <thead>
+                                    <tr><th>Grupo</th><th>CBI</th><th>Descripción</th><th>Marca</th><th>Modelo</th><th>Serie / Medida</th><th>Otras especificaciones</th></tr>
+                                </thead>
+                                <tbody id="invBienes">
+                                    <tr><td colspan="7" class="text-center text-muted py-3">Seleccione una sala para cargar automáticamente sus bienes.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-cancelar" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-guardar">Guardar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+@endsection
+
 @push('scripts')
 <script src="{{ asset('js/organizacion.js') }}"></script>
+<script src="{{ asset('js/inventario.js') }}"></script>
+@if ($errors->any() && $puedeCrear)
+<script>document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document.getElementById('modalInventario')).show());</script>
+@endif
 @endpush

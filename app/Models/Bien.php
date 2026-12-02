@@ -17,7 +17,20 @@ class Bien extends Model
     protected $fillable = [
         'sala_id', 'grupo_id', 'cbi', 'tipo_id', 'descripcion',
         'marca_id', 'modelo_id', 'serie_medida', 'estado_id', 'otras_especificaciones',
+        'prestado', 'prestado_por',
     ];
+
+    protected $casts = ['prestado' => 'boolean'];
+
+    /** Texto para reportes: "PRESTADO" o "PRESTADO POR: ..." (vacío si no es prestado). */
+    public function textoPrestamo(): string
+    {
+        if (! $this->prestado) {
+            return '';
+        }
+
+        return $this->prestado_por ? 'PRESTADO POR: ' . $this->prestado_por : 'PRESTADO';
+    }
 
     public function sala(): BelongsTo   { return $this->belongsTo(Sala::class); }
     public function grupo(): BelongsTo  { return $this->belongsTo(Grupo::class); }

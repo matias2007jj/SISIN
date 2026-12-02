@@ -17,6 +17,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const metodo = document.getElementById('metodoForm');
     const storeUrl = form.dataset.storeUrl;
 
+    const chkPrestado   = document.getElementById('prestado');
+    const bloquePrestado = document.getElementById('bloquePrestadoPor');
+    const inputPrestado = document.getElementById('prestado_por');
+    function mostrarPrestado() {
+        if (!chkPrestado || !bloquePrestado) return;
+        bloquePrestado.classList.toggle('d-none', !chkPrestado.checked);
+        if (!chkPrestado.checked && inputPrestado) inputPrestado.value = '';
+    }
+    if (chkPrestado) chkPrestado.addEventListener('change', mostrarPrestado);
+
     const btnNuevo = document.getElementById('btnNuevoBien');
     if (btnNuevo) {
         btnNuevo.addEventListener('click', () => {
@@ -24,6 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
             form.action = storeUrl;
             metodo.value = 'POST';
             titulo.textContent = 'Registrar Nuevo Bien';
+            mostrarPrestado();
             modal.show();
         });
     }
@@ -47,6 +58,11 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('estado_id').value = b.estado_id ?? '';
         document.getElementById('serie_medida').value = b.serie_medida ?? '';
         document.getElementById('otras_especificaciones').value = b.otras_especificaciones ?? '';
+        if (chkPrestado) {
+            chkPrestado.checked = !!Number(b.prestado);
+            if (inputPrestado) inputPrestado.value = b.prestado_por ?? '';
+            bloquePrestado.classList.toggle('d-none', !chkPrestado.checked);
+        }
 
         modal.show();
     });

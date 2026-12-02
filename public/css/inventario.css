@@ -1,0 +1,27 @@
+.estado-inv { display: inline-block; border-radius: 6px; padding: 2px 10px; font-size: .72rem; font-weight: 700; }
+.estado-abierto { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.4); }
+.estado-cerrado { background: rgba(148,163,184,.15); color: #cbd5e1; border: 1px solid rgba(148,163,184,.35); }
+.estado-anulado { background: rgba(239,68,68,.15); color: #fca5a5; border: 1px solid rgba(239,68,68,.35); }
+
+.tabla-bienes-inv { max-height: 240px; overflow-y: auto; border: 1px solid rgba(255,255,255,.08); border-radius: 10px; }
+.tabla-bienes-inv thead th { position: sticky; top: 0; background: #0d1117; z-index: 1; }
+.mi-modal .campo input[readonly] { opacity: .75; cursor: default; }
+
+/* Reporte de inventario */
+.reporte-inv { background: rgba(255,255,255,.02); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 1.25rem; }
+.reporte-cab { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .4rem 2rem; margin-bottom: 1rem; font-size: .88rem; }
+.reporte-cab strong { color: #fff; display: inline-block; min-width: 120px; }
+.reporte-cab span { color: #cbd5e1; }
+.reporte-seccion { background: rgba(16,185,129,.14); border-left: 4px solid #10b981; color: #fff; font-weight: 700; font-size: .85rem; letter-spacing: .5px; padding: .5rem .9rem; margin: 1.25rem 0 .6rem; border-radius: 4px; }
+.reporte-seccion.fuera { background: rgba(239,68,68,.12); border-left-color: #ef4444; }
+.reporte-grupo { color: #34d399; font-weight: 700; font-size: .82rem; margin: .9rem 0 .35rem; }
+.reporte-total { text-align: right; color: #9ca3af; font-size: .78rem; margin-top: .4rem; }
+.reporte-obs { margin-top: 1.25rem; color: #cbd5e1; font-size: .88rem; }
+.reporte-obs strong { color: #34d399; }
+input.js-drelm { width: 90px; background: #0d1117; border: 1px solid rgba(255,255,255,.14); color: #fff; border-radius: 6px; padding: 2px 6px; font-size: .8rem; }
+input.js-drelm.guardado { border-color: #10b981; }
+input.js-drelm.error { border-color: #ef4444; }
+.reporte-acciones { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.btn-exp-pdf, .btn-exp-xls { border-radius: 8px; padding: .35rem .9rem; font-size: .8rem; font-weight: 700; text-decoration: none; background: transparent; }
+.btn-exp-pdf { color: #f87171; border: 1px solid #ef4444; }
+.btn-exp-xls { color: #34d399; border: 1px solid #10b981; }

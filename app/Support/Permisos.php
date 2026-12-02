@@ -25,21 +25,21 @@ class Permisos
             Usuario::ADMIN_INSTITUCION => array_merge(
                 $base,
                 ['institucion.ver', 'institucion.gestionar', 'usuarios.gestionar',
-                 'bienes.registrar', 'bienes.inactivar', 'catalogos.ver'],
+                 'bienes.registrar', 'bienes.inactivar', 'catalogos.ver', 'inventarios.registrar'],
                 $ver(self::CATALOGOS_PROGRAMA),
                 $gestionar(self::CATALOGOS_PROGRAMA),
             ),
 
             Usuario::COORDINADOR => array_merge(
                 $base,
-                ['institucion.ver', 'bienes.registrar', 'bienes.inactivar', 'catalogos.ver'],
+                ['institucion.ver', 'bienes.registrar', 'bienes.inactivar', 'catalogos.ver', 'inventarios.registrar'],
                 $ver(self::CATALOGOS_PROGRAMA),
                 $gestionar(self::CATALOGOS_PROGRAMA),
             ),
 
             Usuario::ASISTENTE => array_merge(
                 $base,
-                ['bienes.registrar', 'catalogos.ver'],
+                ['bienes.registrar', 'catalogos.ver', 'inventarios.registrar'],
                 $ver(self::CATALOGOS_PROGRAMA),
                 array_merge(...array_map(
                     fn ($c) => ["catalogo.$c.crear", "catalogo.$c.editar"],

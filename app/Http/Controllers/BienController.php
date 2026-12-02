@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Bien;
 use App\Models\Institucion;
+use App\Models\ProgramaEstudio;
 use App\Models\Sala;
 use App\Models\Usuario;
 use App\Services\BienExcelService;
@@ -24,27 +25,15 @@ class BienController extends Controller
         $verInstitucion = $user->veTodaLaInstitucion();
         $idsPermitidos  = $user->idsProgramasPermitidos();
 
-        $bienes = DB::table('bienes as b')
-            ->join('salas as s', 'b.sala_id', '=', 's.id')
-            ->join('programas_estudio as pe', 's.programa_estudio_id', '=', 'pe.id')
-            ->join('instituciones as i', 'pe.institucion_id', '=', 'i.id')
-            ->join('grupos as g', 'b.grupo_id', '=', 'g.id')
-            ->join('tipos as t', 'b.tipo_id', '=', 't.id')
-            ->join('estados as e', 'b.estado_id', '=', 'e.id')
-            ->leftJoin('marcas as m', 'b.marca_id', '=', 'm.id')
-            ->leftJoin('modelos as mo', 'b.modelo_id', '=', 'mo.id')
-            ->whereNull('b.deleted_at')
-            ->when($user->esSuperusuario() && $institucionId === null, function ($q) {
-                // Vista global
-            }, function ($q) use ($idsPermitidos) {
-                $q->whereIn('s.programa_estudio_id', $idsPermitidos ?: [-1]);
-            })
+        $bienes = $this->baseQueryBienes($user, $institucionId, $idsPermitidos)
             ->select(
                 'b.id',
                 'b.cbi',
                 'b.descripcion',
                 'b.serie_medida',
                 'b.otras_especificaciones',
+                'b.prestado',
+                'b.prestado_por',
                 'b.sala_id',
                 's.nombre as sala_nombre',
                 's.programa_estudio_id',
@@ -76,20 +65,19 @@ class BienController extends Controller
             ->where('id', '!=', self::ESTADO_INACTIVO);
 
         $programasFiltro = DB::table('programas_estudio as pe')
+            ->join('instituciones as inst', 'inst.id', '=', 'pe.institucion_id')
             ->whereIn('pe.id', $idsPermitidos)
             ->whereNull('pe.deleted_at')
             ->when($user->esSuperusuario() && $institucionId !== null, fn ($q) => $q->where('pe.institucion_id', $institucionId))
             ->orderBy('pe.nombre')
-            ->get(['pe.id', 'pe.nombre', 'pe.institucion_id']);
+            ->get(['pe.id', 'pe.nombre', 'pe.institucion_id', 'inst.nombre as institucion_nombre']);
 
         $salasFiltro = DB::table('salas as s')
-            ->join('programas_estudio as pe', 'pe.id', '=', 's.programa_estudio_id')
+            ->leftJoin('programas_estudio as pe', 'pe.id', '=', 's.programa_estudio_id')
             ->whereNull('s.deleted_at')
             ->whereNull('pe.deleted_at')
-            ->when($user->esSuperusuario() && $institucionId === null, function ($q) {
-                // Superusuario global
-            }, function ($q) use ($idsPermitidos) {
-                $q->whereIn('s.programa_estudio_id', $idsPermitidos ?: [-1]);
+            ->when(! ($user->esSuperusuario() && $institucionId === null), function ($q) use ($idsPermitidos) {
+                $q->where(fn ($sub) => $sub->whereIn('s.programa_estudio_id', $idsPermitidos ?: [-1])->orWhereNull('s.programa_estudio_id'));
             })
             ->orderBy('s.nombre')
             ->get(['s.id', 's.nombre', 's.programa_estudio_id', 'pe.institucion_id']);
@@ -113,11 +101,19 @@ class BienController extends Controller
         abort_if(empty($idsPermitidos), 403, 'No tiene programas de estudio asignados para registrar bienes.');
 
         $sala       = Sala::find($request->input('sala_id'));
-        $programaId = (int) ($sala?->programa_estudio_id ?? 0);
+        $programaId = $sala?->programa_estudio_id;
 
-        abort_unless(in_array($programaId, $idsPermitidos, true), 403, 'La sala seleccionada no pertenece a sus programas permitidos.');
+        if ($programaId !== null) {
+            abort_unless(in_array((int) $programaId, $idsPermitidos, true), 403, 'La sala seleccionada no pertenece a sus programas permitidos.');
+        }
 
-        $data = $request->validate($this->reglas($programaId), [
+        if ($sala && $programaId === null && ! $request->boolean('prestado')) {
+            return back()->withInput()->withErrors([
+                'prestado' => 'Las salas sin programa de estudio solo pueden recibir bienes prestados.',
+            ]);
+        }
+
+        $data = $request->validate($this->reglas($idsPermitidos), [
             'cbi.unique' => 'El código CBI ya se encuentra registrado en otro bien.',
         ]);
 
@@ -135,22 +131,38 @@ class BienController extends Controller
             Auth::id(),
         ]);
 
+        $this->guardarPrestamo(
+            DB::table('bienes')->where('cbi', $data['cbi'])->whereNull('deleted_at')->value('id'),
+            $request
+        );
+
         return redirect()->route('bienes.index')->with('success', 'Bien registrado correctamente.');
     }
 
     public function update(Request $request, $id)
     {
-        $bien       = $this->bienPermitido((int) $id);
-        $salaNueva  = Sala::find($request->input('sala_id'));
-        $programaId = (int) ($salaNueva?->programa_estudio_id ?? $bien->sala?->programa_estudio_id ?? 0);
+        /** @var Usuario $user */
+        $user          = Auth::user();
+        $bien          = $this->bienPermitido((int) $id);
+        $salaNueva     = Sala::find($request->input('sala_id'));
+        $programaId    = $salaNueva?->programa_estudio_id;
+        $idsPermitidos = $user->idsProgramasPermitidos();
 
-        abort_unless(Auth::user()->puedeUsarPrograma($programaId), 403, 'No tiene acceso a ese programa de estudio.');
+        if ($programaId !== null) {
+            abort_unless($user->puedeUsarPrograma((int) $programaId), 403, 'No tiene acceso a ese programa de estudio.');
+        }
 
-        if ((int) $bien->estado_id === self::ESTADO_INACTIVO && ! Auth::user()->puede('bienes.inactivar')) {
+        if ($salaNueva && $programaId === null && ! $request->boolean('prestado')) {
+            return back()->withInput()->withErrors([
+                'prestado' => 'Las salas sin programa de estudio solo pueden recibir bienes prestados.',
+            ]);
+        }
+
+        if ((int) $bien->estado_id === self::ESTADO_INACTIVO && ! $user->puede('bienes.inactivar')) {
             abort(403, 'Solo el coordinador o el director pueden reactivar un bien inactivo.');
         }
 
-        $data = $request->validate($this->reglas($programaId, $bien->id), [
+        $data = $request->validate($this->reglas($idsPermitidos, $bien->id), [
             'cbi.unique' => 'El código CBI ya pertenece a otro bien.',
         ]);
 
@@ -168,6 +180,8 @@ class BienController extends Controller
             $data['otras_especificaciones'] ?? null,
             Auth::id(),
         ]);
+
+        $this->guardarPrestamo($bien->id, $request);
 
         return redirect()->route('bienes.index')->with('success', 'Bien actualizado correctamente.');
     }
@@ -198,7 +212,6 @@ class BienController extends Controller
         [$bienes, $nombrePrograma] = $this->consultaExportacion($request);
         $institucion = $this->institucionParaExportar();
 
-        // Superusuario en vista global: diseño propio del superusuario
         if ($institucion === null) {
             return view('almacen.bien.pdf-superusuario', [
                 'bienes'   => $bienes,
@@ -207,9 +220,7 @@ class BienController extends Controller
         }
 
         $salasUnicas = $bienes->pluck('sala_nombre')->filter()->unique();
-        $tituloSala  = $salasUnicas->count() === 1
-            ? (string) $salasUnicas->first()
-            : $nombrePrograma;
+        $tituloSala  = $salasUnicas->count() === 1 ? (string) $salasUnicas->first() : $nombrePrograma;
 
         return view('almacen.bien.pdf', [
             'bienes'         => $bienes,
@@ -239,14 +250,21 @@ class BienController extends Controller
             'archivo.mimes'    => 'El archivo debe tener extensión .xlsx, .xls o .csv.',
         ]);
 
-        $programaId = (int) ($request->input('programa_estudio_id') ?: $idsPermitidos[0]);
+        $programaId = (int) $request->input('programa_estudio_id');
+        if ($programaId === 0 && count($idsPermitidos) === 1) {
+            $programaId = (int) $idsPermitidos[0];
+        }
+        if ($programaId === 0) {
+            return back()->withErrors(['archivo' => 'Seleccione el programa de estudio donde se importarán los bienes.']);
+        }
         abort_unless($user->puedeUsarPrograma($programaId), 403, 'No tiene acceso al programa de estudio seleccionado.');
 
-        $resultado = $excelService->importar($request->file('archivo'), $programaId);
+        $resultado      = $excelService->importar($request->file('archivo'), $programaId);
+        $nombrePrograma = ProgramaEstudio::find($programaId)?->nombre ?? '';
 
         return redirect()->route('bienes.index')->with(
             'success',
-            "Importación completada: {$resultado['creados']} bienes creados y {$resultado['actualizados']} actualizados."
+            "Importación completada en {$nombrePrograma}: {$resultado['creados']} bienes creados y {$resultado['actualizados']} actualizados."
         );
     }
 
@@ -255,18 +273,29 @@ class BienController extends Controller
         return $excelService->descargarPlantilla();
     }
 
-    /**
-     * Institución cuyo diseño se usa al exportar:
-     *  - usuario de una institución: la suya;
-     *  - superusuario con una institución elegida (selector inferior izquierdo): esa;
-     *  - superusuario en "Todas las instituciones": null => diseño del superusuario.
-     */
     private function institucionParaExportar(): ?Institucion
     {
         /** @var Usuario $user */
         $user = Auth::user();
 
         return $user->institucionActiva();
+    }
+
+    private function baseQueryBienes(Usuario $user, ?int $institucionId, array $idsPermitidos)
+    {
+        return DB::table('bienes as b')
+            ->join('salas as s', 'b.sala_id', '=', 's.id')
+            ->leftJoin('programas_estudio as pe', 's.programa_estudio_id', '=', 'pe.id')
+            ->leftJoin('instituciones as i', 'pe.institucion_id', '=', 'i.id')
+            ->join('grupos as g', 'b.grupo_id', '=', 'g.id')
+            ->join('tipos as t', 'b.tipo_id', '=', 't.id')
+            ->join('estados as e', 'b.estado_id', '=', 'e.id')
+            ->leftJoin('marcas as m', 'b.marca_id', '=', 'm.id')
+            ->leftJoin('modelos as mo', 'b.modelo_id', '=', 'mo.id')
+            ->whereNull('b.deleted_at')
+            ->when(! ($user->esSuperusuario() && $institucionId === null), function ($q) use ($idsPermitidos) {
+                $q->where(fn ($sub) => $sub->whereIn('s.programa_estudio_id', $idsPermitidos ?: [-1])->orWhereNull('s.programa_estudio_id'));
+            });
     }
 
     private function consultaExportacion(Request $request): array
@@ -277,21 +306,7 @@ class BienController extends Controller
         $idsPermitidos = $user->idsProgramasPermitidos();
         $buscar        = mb_strtoupper(trim((string) $request->input('buscar', '')), 'UTF-8');
 
-        $bienes = DB::table('bienes as b')
-            ->join('salas as s', 'b.sala_id', '=', 's.id')
-            ->join('programas_estudio as pe', 's.programa_estudio_id', '=', 'pe.id')
-            ->join('instituciones as i', 'pe.institucion_id', '=', 'i.id')
-            ->join('grupos as g', 'b.grupo_id', '=', 'g.id')
-            ->join('tipos as t', 'b.tipo_id', '=', 't.id')
-            ->join('estados as e', 'b.estado_id', '=', 'e.id')
-            ->leftJoin('marcas as m', 'b.marca_id', '=', 'm.id')
-            ->leftJoin('modelos as mo', 'b.modelo_id', '=', 'mo.id')
-            ->whereNull('b.deleted_at')
-            ->when($user->esSuperusuario() && $institucionId === null, function ($q) {
-                // Vista global
-            }, function ($q) use ($idsPermitidos) {
-                $q->whereIn('s.programa_estudio_id', $idsPermitidos ?: [-1]);
-            })
+        $bienes = $this->baseQueryBienes($user, $institucionId, $idsPermitidos)
             ->when($request->filled('programa_estudio_id'), fn ($q) => $q->where('s.programa_estudio_id', (int) $request->input('programa_estudio_id')))
             ->when($request->filled('sala_id'), fn ($q) => $q->where('b.sala_id', (int) $request->input('sala_id')))
             ->when($buscar !== '', function ($q) use ($buscar) {
@@ -309,7 +324,7 @@ class BienController extends Controller
                 'b.cbi',
                 'b.descripcion',
                 'b.serie_medida',
-                'b.otras_especificaciones',
+                DB::raw("TRIM(CONCAT_WS(' - ', NULLIF(b.otras_especificaciones, ''), CASE WHEN b.prestado = 1 THEN CONCAT('PRESTADO', IF(b.prestado_por IS NULL OR b.prestado_por = '', '', CONCAT(' POR: ', b.prestado_por))) END)) as otras_especificaciones"),
                 'b.sala_id',
                 's.nombre as sala_nombre',
                 's.programa_estudio_id',
@@ -344,30 +359,47 @@ class BienController extends Controller
         }
 
         return DB::table("$tabla as t")
-            ->join('programas_estudio as pe', 'pe.id', '=', 't.programa_estudio_id')
-            ->whereIn('t.programa_estudio_id', $idsPermitidos)
+            ->leftJoin('programas_estudio as pe', 'pe.id', '=', 't.programa_estudio_id')
+            ->where(fn ($q) => $q->whereIn('t.programa_estudio_id', $idsPermitidos)->orWhereNull('t.programa_estudio_id'))
             ->whereNull('t.deleted_at')
             ->orderBy('t.nombre')
             ->get(['t.id', 't.nombre', 't.programa_estudio_id', 'pe.nombre as programa_nombre']);
     }
 
-    private function reglas(int $programaId, ?int $ignorarId = null): array
+    private function guardarPrestamo($bienId, Request $request): void
     {
-        $delPrograma = fn (string $tabla) => Rule::exists($tabla, 'id')
-            ->where('programa_estudio_id', $programaId)
+        if (! $bienId) {
+            return;
+        }
+
+        $prestado    = $request->boolean('prestado');
+        $prestadoPor = $prestado ? trim((string) $request->input('prestado_por')) : '';
+
+        DB::table('bienes')->where('id', $bienId)->update([
+            'prestado'     => $prestado,
+            'prestado_por' => $prestadoPor !== '' ? mb_strtoupper(mb_substr($prestadoPor, 0, 100), 'UTF-8') : null,
+        ]);
+    }
+
+    private function reglas(array $idsPermitidos, ?int $ignorarId = null): array
+    {
+        $enCatalogo = fn (string $tabla) => Rule::exists($tabla, 'id')
+            ->where(fn ($q) => $q->whereIn('programa_estudio_id', $idsPermitidos)->orWhereNull('programa_estudio_id'))
             ->whereNull('deleted_at');
 
         return [
-            'sala_id'                => ['required', 'integer', $delPrograma('salas')],
-            'grupo_id'               => ['required', 'integer', $delPrograma('grupos')],
+            'sala_id'                => ['required', 'integer', $enCatalogo('salas')],
+            'grupo_id'               => ['required', 'integer', $enCatalogo('grupos')],
             'cbi'                    => ['required', 'string', 'max:10', Rule::unique('bienes', 'cbi')->ignore($ignorarId)->whereNull('deleted_at')],
-            'tipo_id'                => ['required', 'integer', $delPrograma('tipos')],
+            'tipo_id'                => ['required', 'integer', $enCatalogo('tipos')],
             'descripcion'            => ['required', 'string', 'max:100'],
-            'marca_id'               => ['nullable', 'integer', $delPrograma('marcas')],
-            'modelo_id'              => ['nullable', 'integer', $delPrograma('modelos')],
+            'marca_id'               => ['nullable', 'integer', $enCatalogo('marcas')],
+            'modelo_id'              => ['nullable', 'integer', $enCatalogo('modelos')],
             'serie_medida'           => ['nullable', 'string', 'max:100'],
             'estado_id'              => ['required', 'integer', Rule::exists('estados', 'id')->whereNull('deleted_at'), Rule::notIn([self::ESTADO_INACTIVO])],
             'otras_especificaciones' => ['nullable', 'string', 'max:100'],
+            'prestado'               => ['nullable', 'boolean'],
+            'prestado_por'           => ['nullable', 'string', 'max:100'],
         ];
     }
 
@@ -375,10 +407,12 @@ class BienController extends Controller
     {
         $bien = Bien::with('sala')->findOrFail($id);
 
-        abort_unless(
-            Auth::user()->puedeUsarPrograma((int) $bien->sala?->programa_estudio_id),
-            404
-        );
+        if ($bien->sala?->programa_estudio_id !== null) {
+            abort_unless(
+                Auth::user()->puedeUsarPrograma((int) $bien->sala->programa_estudio_id),
+                404
+            );
+        }
 
         return $bien;
     }

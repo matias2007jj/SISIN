@@ -243,7 +243,7 @@ class BienExcelService
             : (string) ($metadatos['programa'] ?? 'OFICINA DE CÓMPUTO');
 
         $tituloSalaUpper = mb_strtoupper($tituloSala, 'UTF-8');
-        $fechaHoy        = date('d/m/Y');
+        $fechaHoy        = $metadatos['fecha'] ?? date('d/m/Y');
 
         if (array_key_exists('A3:L3', $sheet->getMergeCells())) {
             $sheet->unmergeCells('A3:L3');
@@ -297,6 +297,13 @@ class BienExcelService
         if ($formato !== null) {
             foreach (['G7', 'J7', 'G9', 'J9'] as $celda) {
                 $sheet->setCellValue($celda, '');
+            }
+            // Reporte de una toma de inventario: coordinador y asistentes de esa toma
+            if (! empty($metadatos['docente'])) {
+                $sheet->setCellValue('G7', $metadatos['docente']);
+            }
+            if (! empty($metadatos['responsables'])) {
+                $sheet->setCellValue('G9', $metadatos['responsables']);
             }
         }
 
