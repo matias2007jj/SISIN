@@ -19,6 +19,7 @@
     <link href="{{ asset('css/menu.css') }}" rel="stylesheet">
     <link href="{{ asset('css/plantilla.css') }}" rel="stylesheet">
     @stack('styles')
+    <link href="{{ asset('css/animaciones.css') }}" rel="stylesheet">
 </head>
 <body style="background-color: #0b1114; color: #ffffff;">
 
@@ -69,6 +70,7 @@
     <script src="{{ asset('js/plantilla.js') }}"></script>
     <script src="{{ asset('js/salir.js') }}"></script>
     <script src="{{ asset('js/mensaje.js') }}"></script>
+    <script src="{{ asset('js/animaciones.js') }}"></script>
 
     @stack('scripts')
 </body>

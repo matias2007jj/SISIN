@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Institucion;
 use App\Models\ProgramaEstudio;
 use App\Models\Usuario;
+use App\Services\ConsultaRucService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,21 @@ class InstitucionController extends Controller
         return view('organizacion.instituciones', compact('instituciones'));
     }
 
+    public function consultarRuc(string $ruc, ConsultaRucService $servicio)
+    {
+        // El RUC es único, incluso entre instituciones eliminadas
+        $existente = Institucion::withTrashed()->where('ruc', $ruc)->first();
+        if ($existente) {
+            $estado = $existente->trashed() ? ' (eliminada)' : '';
+
+            return response()->json(['mensaje' => "Ese RUC ya está registrado: {$existente->nombre}{$estado}."], 409);
+        }
+
+        [$datos, $codigo] = $servicio->consultar($ruc);
+
+        return response()->json($datos, $codigo);
+    }
+
     public function show(Institucion $institucion)
     {
         /** @var Usuario $user */
@@ -31,7 +47,7 @@ class InstitucionController extends Controller
         $puedeGestionar = $user->puede('institucion.gestionar');
 
         $programas = $institucion->programas()
-            ->with('coordinador')
+            ->with(['coordinador', 'asignaciones' => fn ($q) => $q->where('cargo', Usuario::ASISTENTE)->with('personal')])
             ->orderBy('nombre');
 
         if (! $user->veTodaLaInstitucion()) {
@@ -40,7 +56,24 @@ class InstitucionController extends Controller
 
         $programas = $programas->get();
 
-        return view('organizacion.institucion', compact('institucion', 'programas', 'puedeGestionar'));
+        // El coordinador ve al personal asignado a sus programas
+        $esCoordinador   = $user->rolEfectivo() === Usuario::COORDINADOR;
+        $idsProgramas    = $programas->pluck('id');
+        $miembros        = collect();
+
+        if ($esCoordinador && $idsProgramas->isNotEmpty()) {
+            $filtro = fn ($q) => $q->whereIn('programas_estudio.id', $idsProgramas)
+                ->where('usuario_programa_estudio.acceso', true);
+
+            $miembros = Usuario::where('institucion_id', $institucion->id)
+                ->whereHas('programas', $filtro)
+                ->with(['personal', 'programas' => $filtro])
+                ->get()
+                ->sortBy(fn ($u) => $u->personal?->nombre_completo ?? $u->username)
+                ->values();
+        }
+
+        return view('organizacion.institucion', compact('institucion', 'programas', 'puedeGestionar', 'esCoordinador', 'miembros'));
     }
 
     public function store(Request $request)
@@ -189,7 +222,15 @@ class InstitucionController extends Controller
             return redirect()->back()->with('error', 'Ya existe otro programa de estudio con ese nombre en la institución.');
         }
 
-        $programa->update([
+        $esAsistente = Rule::exists('personal_programa_estudio', 'personal_id')
+            ->where('programa_estudio_id', $programa->id)
+            ->where('cargo', Usuario::ASISTENTE);
+        $turnos = $request->validate([
+            'asistente_t1_id' => ['nullable', 'integer', $esAsistente],
+            'asistente_t2_id' => ['nullable', 'integer', 'different:asistente_t1_id', $esAsistente],
+        ], ['asistente_t2_id.different' => 'Elija asistentes distintos para T1 y T2.']);
+
+        $programa->update($turnos + [
             'nombre'      => $nombre,
             'abreviatura' => ! empty($datos['abreviatura']) ? mb_strtoupper(trim($datos['abreviatura'])) : null,
             'observacion' => ! empty($datos['observacion']) ? trim($datos['observacion']) : null,

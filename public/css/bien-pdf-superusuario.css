@@ -30,3 +30,6 @@ body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #111; b
 .pie-su table { border-collapse: collapse; }
 .pie-su th, .pie-su td { border: 1px solid #9ca3af; padding: 3px 10px; text-align: left; }
 .pie-su th { background: #d1e7dd; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+.tabla-su .fila-grupo td { background: #d1e7dd; font-weight: bold; font-size: 8.5pt; text-align: left; padding: 4px 6px; border: 1px solid #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.fila-grupo { page-break-after: avoid; }

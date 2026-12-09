@@ -58,6 +58,15 @@
                 @php
                     $p = $u->personal;
                     $ids = $u->programas->where('pivot.acceso', true)->pluck('id')->values();
+
+                    // Turno del asistente: T1 (diurno) o T2 (nocturno), según cómo figura en sus programas
+                    $turno = '';
+                    if ($p && $u->tipo_usuario === \App\Models\Usuario::ASISTENTE) {
+                        foreach ($u->programas->where('pivot.acceso', true) as $prog) {
+                            if ((int) $prog->asistente_t1_id === (int) $p->id) { $turno = 'T1'; break; }
+                            if ((int) $prog->asistente_t2_id === (int) $p->id) { $turno = 'T2'; break; }
+                        }
+                    }
                     $registro = [
                         'apellidos'    => $p?->apellidos ?? '',
                         'nombres'      => $p?->nombres ?? '',
@@ -67,6 +76,7 @@
                         'direccion'    => $p?->direccion ?? '',
                         'username'     => $u->username,
                         'tipo_usuario' => $u->tipo_usuario,
+                        'turno'        => $turno,
                         'activo'       => $u->activo,
                         'programas'    => $ids,
                     ];
@@ -82,6 +92,9 @@
                     @endif
                     <td class="text-nowrap">
                         <span class="badge-rol">{{ $u->rol_etiqueta }}</span>
+                        @if ($turno !== '')
+                            <span class="badge-rol badge-turno">{{ $turno === 'T1' ? 'Diurno (T1)' : 'Nocturno (T2)' }}</span>
+                        @endif
                     </td>
                     <td class="text-fecha">
                         @if ($u->tipo_usuario === \App\Models\Usuario::ADMIN_INSTITUCION)
@@ -232,6 +245,16 @@
                                         @foreach ($roles as $valor => $etiqueta)
                                             <option value="{{ $valor }}" @selected($valor === 'DOCENTE')>{{ $etiqueta }}</option>
                                         @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-4 js-bloque-turno d-none">
+                                <div class="campo">
+                                    <label for="turno">Turno del asistente</label>
+                                    <select id="turno" name="turno">
+                                        <option value="">Seleccione turno...</option>
+                                        <option value="T1">Diurno (T1)</option>
+                                        <option value="T2">Nocturno (T2)</option>
                                     </select>
                                 </div>
                             </div>

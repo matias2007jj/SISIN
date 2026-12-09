@@ -10,6 +10,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var bloquePersonal  = modal ? modal.querySelector('.js-bloque-personal') : null;
     var bloqueProgramas = modal ? modal.querySelector('.js-bloque-programas') : null;
     var reqPersonal     = modal ? modal.querySelectorAll('.js-req-personal') : [];
+    var bloqueTurno     = modal ? modal.querySelector('.js-bloque-turno') : null;
+    var turno           = document.getElementById('turno');
     if (!modal) return;
 
     function soloLetras(input) {
@@ -46,6 +48,14 @@ document.addEventListener('DOMContentLoaded', function () {
         reqPersonal.forEach(function (input) {
             input.required = !esAdminInst;
         });
+
+        // El turno (diurno T1 / nocturno T2) solo se consulta cuando el rol es Asistente
+        var esAsistente = rol && rol.value === 'ASISTENTE';
+        if (bloqueTurno) bloqueTurno.classList.toggle('d-none', !esAsistente);
+        if (turno) {
+            turno.required = !!esAsistente;
+            if (!esAsistente) turno.value = '';
+        }
     }
 
     document.addEventListener('registro:abrir', function (ev) {

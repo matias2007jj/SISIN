@@ -209,7 +209,7 @@
 
             <div class="modal-body">
                 <p class="text-muted mb-3 bien-import-desc">
-                    Acepta archivos <strong>.xlsx</strong>, <strong>.xls</strong> o <strong>.csv</strong> con el formato oficial de inventario (incluyendo múltiples pestañas de laboratorios).
+                    Acepta archivos <strong>.xlsx</strong>, <strong>.xls</strong>, <strong>.ods</strong> o <strong>.csv</strong> con cualquier diseño, siempre que tengan una fila de encabezados (DESCRIPCIÓN, CBI, MARCA, MODELO, ESTADO...).
                 </p>
 
                 <div class="mb-3">
@@ -229,12 +229,24 @@
                 </div>
 
                 <div class="campo">
-                    <label for="archivoExcelBien">Seleccionar archivo (.xlsx, .xls, .csv) *</label>
+                    <label for="salaImportarBien">Sala de destino (omitir si el archivo ya la indica)</label>
+                    <select name="sala_id" id="salaImportarBien">
+                        <option value="">Usar la sala del archivo</option>
+                        @foreach ($salasFiltro as $s)
+                            @if ($s->programa_estudio_id)
+                                <option value="{{ $s->id }}" data-programa-id="{{ $s->programa_estudio_id }}">{{ $s->nombre }}</option>
+                            @endif
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="archivoExcelBien">Seleccionar archivo (.xlsx, .xls, .ods, .csv) *</label>
                     <input
                         type="file"
                         name="archivo"
                         id="archivoExcelBien"
-                        accept=".xlsx,.xls,.csv"
+                        accept=".xlsx,.xls,.ods,.csv"
                         required
                     >
                 </div>
@@ -479,7 +491,6 @@
     <script src="{{ asset('js/organizacion.js') }}"></script>
     <script src="{{ asset('js/bien.js') }}"></script>
     <script src="{{ asset('js/bien-catalogo-rapido.js') }}"></script>
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <script>
     document.addEventListener('DOMContentLoaded', () => {
         const selProg = document.getElementById('filtroProgramaBien');
@@ -509,140 +520,30 @@
         if (btnLimpiarBusq) btnLimpiarBusq.addEventListener('click', () => setTimeout(actualizarEnlacesExportar, 0));
         actualizarEnlacesExportar();
 
+        // Sala de destino: solo las del programa elegido
+        const progImp = document.getElementById('programaImportarBien');
+        const salaImp = document.getElementById('salaImportarBien');
+        function filtrarSalasImportar() {
+            if (!progImp || !salaImp) return;
+            salaImp.value = '';
+            Array.from(salaImp.options).forEach((op) => {
+                const visible = !op.value || op.dataset.programaId === progImp.value;
+                op.hidden = !visible;
+                op.disabled = !visible;
+            });
+        }
+        if (progImp) progImp.addEventListener('change', filtrarSalasImportar);
+        filtrarSalasImportar();
+
         const modalImp = document.getElementById('modalImportarBien');
         if (modalImp) {
             modalImp.addEventListener('show.bs.modal', () => {
                 const filtro = document.getElementById('filtroProgramaBien');
                 const destino = document.getElementById('programaImportarBien');
                 if (filtro && destino && filtro.value) destino.value = filtro.value;
+                filtrarSalasImportar();
             });
         }
-
-        const formImportar = document.getElementById('formImportarBienExcel');
-        if (!formImportar) return;
-
-        const inputArchivo = formImportar.querySelector('input[type="file"]');
-        const inputJson = document.createElement('input');
-        inputJson.type = 'hidden';
-        inputJson.name = 'filas_json';
-        formImportar.appendChild(inputJson);
-
-        const norm = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().toUpperCase();
-
-        const COLS_VALIDAS = {
-            0: ['N°', 'Nº'],
-            1: ['INV 2025', '2025'],
-            2: ['INV 2024', '2024'],
-            3: ['INV 2023', '2023'],
-            4: ['CODIGO PATRIMONIAL', 'COD. PATRI.'],
-            5: ['CBI'],
-            6: ['DESCRIPCIÓN DEL BIEN', 'DESCRIPCION DEL BIEN'],
-            7: ['MARCA'],
-            8: ['MODELO'],
-            9: ['SERIE/MEDIDA', 'SERIE / MEDIDA'],
-            10: ['ESTADO'],
-            11: ['OTRAS ESPECIFICACIONES'],
-        };
-
-        formImportar.addEventListener('submit', async (e) => {
-            const archivo = inputArchivo?.files?.[0];
-            if (!archivo || archivo.name.toLowerCase().endsWith('.csv')) return;
-
-            // Si SheetJS no cargó (sin internet / CDN bloqueado), el servidor lee el Excel.
-            if (typeof XLSX === 'undefined') return;
-
-            e.preventDefault();
-
-            try {
-                const buffer = await archivo.arrayBuffer();
-                const wb = XLSX.read(buffer, { type: 'array' });
-                const registros = [];
-                const errores = [];
-
-                wb.SheetNames.forEach((nombreHoja) => {
-                    const ws = wb.Sheets[nombreHoja];
-                    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-
-                    let filaHeader = -1;
-                    for (let r = 6; r <= Math.min(16, rows.length - 1); r++) {
-                        const row = rows[r] || [];
-                        let ok = true;
-                        for (let c = 0; c <= 11; c++) {
-                            if (!COLS_VALIDAS[c].includes(norm(row[c]))) {
-                                ok = false;
-                                break;
-                            }
-                        }
-                        if (ok) { filaHeader = r; break; }
-                    }
-
-                    if (filaHeader === -1) {
-                        errores.push(`Hoja "${nombreHoja}": no coincide con las 12 columnas oficiales (N° a OTRAS ESPECIFICACIONES).`);
-                        return;
-                    }
-
-                    let tieneDocente = false;
-                    let salaNombre = '';
-                    for (let r = 0; r < filaHeader; r++) {
-                        const row = rows[r] || [];
-                        for (let c = 0; c <= 11; c++) {
-                            const txt = norm(row[c]);
-                            if (txt === 'DOCENTE RESPONSABLE') tieneDocente = true;
-                            if (txt === 'SALA') {
-                                for (let k = c + 1; k <= 11; k++) {
-                                    if (norm(row[k]) !== '') { salaNombre = String(row[k]).trim(); break; }
-                                }
-                            }
-                        }
-                    }
-
-                    if (!tieneDocente) {
-                        errores.push(`Hoja "${nombreHoja}": falta la etiqueta institucional "DOCENTE RESPONSABLE".`);
-                        return;
-                    }
-
-                    if (!salaNombre) salaNombre = nombreHoja.trim();
-
-                    for (let r = filaHeader + 1; r < rows.length; r++) {
-                        const row = rows[r] || [];
-                        const colA = norm(row[0]);
-                        const cbi  = norm(row[5]);
-                        const desc = String(row[6] ?? '').trim();
-
-                        if (colA.startsWith('ESTADO') || colA.startsWith('NOTA') || norm(desc).startsWith('ESTADO:')) break;
-                        if (!cbi || ['S/N', 'S/C', '-'].includes(cbi)) continue;
-
-                        registros.push({
-                            hoja: nombreHoja,
-                            fila: r + 1,
-                            sala: salaNombre,
-                            cbi: cbi,
-                            descripcion: desc,
-                            marca: String(row[7] ?? '').trim(),
-                            modelo: String(row[8] ?? '').trim(),
-                            serie: String(row[9] ?? '').trim(),
-                            estado: String(row[10] ?? '').trim(),
-                            otras: String(row[11] ?? '').trim(),
-                        });
-                    }
-                });
-
-                if (errores.length > 0) {
-                    alert('El archivo no cumple con el formato oficial:\n\n' + errores.join('\n'));
-                    return;
-                }
-
-                if (registros.length === 0) {
-                    alert('No se encontraron registros con CBI válido para importar.');
-                    return;
-                }
-
-                inputJson.value = JSON.stringify(registros);
-                formImportar.submit();
-            } catch (err) {
-                alert('Error al leer el archivo Excel: ' + err.message);
-            }
-        });
     });
     </script>
 @endpush

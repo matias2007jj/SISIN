@@ -69,7 +69,9 @@ class UsuarioController extends Controller
             throw ValidationException::withMessages(['username' => 'Ese nombre de usuario ya está en uso.']);
         }
 
-        DB::transaction(function () use ($datos, $esPersonal, $personaExistente, $username, $clave, $institucionId) {
+        $avisos = [];
+
+        DB::transaction(function () use ($datos, $esPersonal, $personaExistente, $username, $clave, $institucionId, &$avisos) {
             $personalId = null;
 
             if ($esPersonal) {
@@ -101,12 +103,12 @@ class UsuarioController extends Controller
             $this->sincronizarProgramas($usuario, $programaIds);
 
             if ($personalId) {
-                $this->sincronizarAsignaciones($personalId, $institucionId, $datos['tipo_usuario'], $programaIds);
+                $avisos = $this->sincronizarAsignaciones($personalId, $institucionId, $datos['tipo_usuario'], $programaIds, $datos['turno'] ?? null);
             }
         });
 
         return redirect()->route('usuarios.index')
-            ->with('success', 'Personal y usuario registrados correctamente')
+            ->with('success', trim('Personal y usuario registrados correctamente. ' . implode(' ', $avisos)))
             ->with('credenciales', ['usuario' => $username, 'clave' => $clave]);
     }
 
@@ -128,8 +130,9 @@ class UsuarioController extends Controller
         }
 
         $credenciales = null;
+        $avisos       = [];
 
-        DB::transaction(function () use ($usuario, $datos, $esPersonal, $activo, &$credenciales) {
+        DB::transaction(function () use ($usuario, $datos, $esPersonal, $activo, &$credenciales, &$avisos) {
             $personalId = $usuario->personal_id;
 
             if ($esPersonal) {
@@ -174,16 +177,17 @@ class UsuarioController extends Controller
             $this->sincronizarProgramas($usuario, $programaIds);
 
             if ($personalId && $usuario->institucion_id) {
-                $this->sincronizarAsignaciones(
+                $avisos = $this->sincronizarAsignaciones(
                     $personalId,
                     (int) $usuario->institucion_id,
                     $datos['tipo_usuario'],
-                    $programaIds
+                    $programaIds,
+                    $datos['turno'] ?? null
                 );
             }
         });
 
-        $respuesta = redirect()->route('usuarios.index')->with('success', 'Usuario actualizado correctamente');
+        $respuesta = redirect()->route('usuarios.index')->with('success', trim('Usuario actualizado correctamente. ' . implode(' ', $avisos)));
 
         return $credenciales ? $respuesta->with('credenciales', $credenciales) : $respuesta;
     }
@@ -214,6 +218,13 @@ class UsuarioController extends Controller
                         ->where('coordinador_id', $personalId)
                         ->update(['coordinador_id' => null]);
 
+                    foreach (['asistente_t1_id', 'asistente_t2_id'] as $turno) {
+                        ProgramaEstudio::withoutGlobalScope(InstitucionScope::class)
+                            ->whereIn('id', $programasInst)
+                            ->where($turno, $personalId)
+                            ->update([$turno => null]);
+                    }
+
                     Asignacion::where('personal_id', $personalId)
                         ->whereIn('programa_estudio_id', $programasInst)
                         ->delete();
@@ -241,6 +252,11 @@ class UsuarioController extends Controller
             $q->where('institucion_id', $id);
         }
 
+        // El superusuario solo ve y gestiona a los administradores de las instituciones
+        if (auth()->user()->esSuperusuario()) {
+            $q->whereIn('tipo_usuario', [Usuario::ADMIN_INSTITUCION, 'ADMINISTRADOR']);
+        }
+
         return $q;
     }
 
@@ -258,7 +274,7 @@ class UsuarioController extends Controller
     private function rolesAsignables(): array
     {
         return auth()->user()->esSuperusuario()
-            ? array_merge([Usuario::ADMIN_INSTITUCION], self::ROLES_DEL_PERSONAL)
+            ? [Usuario::ADMIN_INSTITUCION]
             : self::ROLES_DEL_PERSONAL;
     }
 
@@ -287,6 +303,7 @@ class UsuarioController extends Controller
             'username'     => array_merge([$usuarioId ? 'required' : 'nullable'], Usuario::reglasUsername($usuarioId)),
             'password'     => ['nullable', 'string', 'min:6', 'max:60'],
             'tipo_usuario' => ['required', Rule::in($this->rolesAsignables())],
+            'turno'        => [$request->input('tipo_usuario') === Usuario::ASISTENTE ? 'required' : 'nullable', Rule::in(['T1', 'T2'])],
             'programas'    => [$esPersonal ? 'required' : 'nullable', 'array'],
             'programas.*'  => ['integer', ContextoInstitucion::reglaPrograma()],
         ];
@@ -312,6 +329,8 @@ class UsuarioController extends Controller
             'dni.digits'         => 'El DNI debe tener exactamente 8 dígitos numéricos.',
             'celular.digits'     => 'El número de celular debe tener exactamente 9 dígitos numéricos.',
             'programas.required' => 'Seleccione al menos un programa de estudio para este rol.',
+            'turno.required'     => 'Indique si el asistente es del turno diurno (T1) o nocturno (T2).',
+            'turno.in'           => 'El turno debe ser diurno (T1) o nocturno (T2).',
         ];
     }
 
@@ -322,8 +341,11 @@ class UsuarioController extends Controller
         );
     }
 
-    private function sincronizarAsignaciones(int $personalId, int $institucionId, string $rol, array $programaIds): void
+    /** @return array<int, string> avisos (p. ej. asistentes a los que este reemplaza en un turno) */
+    private function sincronizarAsignaciones(int $personalId, int $institucionId, string $rol, array $programaIds, ?string $turno = null): array
     {
+        $avisos = [];
+
         $ids = collect($programaIds)->map(fn ($id) => (int) $id)->unique()->values()->all();
 
         $programasInst = ProgramaEstudio::withoutGlobalScope(InstitucionScope::class)
@@ -340,8 +362,16 @@ class UsuarioController extends Controller
             ->whereNotIn('id', $rol === Usuario::COORDINADOR ? $ids : [])
             ->update(['coordinador_id' => null]);
 
+        foreach (['asistente_t1_id', 'asistente_t2_id'] as $campoTurno) {
+            ProgramaEstudio::withoutGlobalScope(InstitucionScope::class)
+                ->whereIn('id', $programasInst)
+                ->where($campoTurno, $personalId)
+                ->whereNotIn('id', $rol === Usuario::ASISTENTE ? $ids : [])
+                ->update([$campoTurno => null]);
+        }
+
         if (! in_array($rol, self::ROLES_DEL_PERSONAL, true)) {
-            return;
+            return $avisos;
         }
 
         foreach ($ids as $progId) {
@@ -357,5 +387,31 @@ class UsuarioController extends Controller
                 ->whereIn('id', $ids)
                 ->update(['coordinador_id' => $personalId]);
         }
+
+        // El asistente queda como T1 (diurno) o T2 (nocturno) en cada uno de sus programas
+        if ($rol === Usuario::ASISTENTE && in_array($turno, ['T1', 'T2'], true) && $ids) {
+            $columna = $turno === 'T2' ? 'asistente_t2_id' : 'asistente_t1_id';
+            $otra    = $turno === 'T2' ? 'asistente_t1_id' : 'asistente_t2_id';
+
+            $programas = ProgramaEstudio::withoutGlobalScope(InstitucionScope::class)->whereIn('id', $ids)->get();
+
+            foreach ($programas as $programa) {
+                $previoId = $programa->{$columna};
+
+                if ($previoId && (int) $previoId !== $personalId) {
+                    $previo = Personal::withoutGlobalScope(InstitucionScope::class)->find($previoId);
+                    $avisos[] = ($previo?->nombre_completo ?: 'Otro asistente') . ' dejó de ser ' . $turno . ' en ' . $programa->nombre . '.';
+                }
+
+                $cambios = [$columna => $personalId];
+                if ((int) $programa->{$otra} === $personalId) {
+                    $cambios[$otra] = null;
+                }
+
+                $programa->update($cambios);
+            }
+        }
+
+        return $avisos;
     }
 }

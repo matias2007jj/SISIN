@@ -6,6 +6,8 @@ use App\Models\Inventario;
 use App\Models\InventarioDetalle;
 use App\Models\ProgramaEstudio;
 use App\Models\Sala;
+use App\Models\Usuario;
+use App\Support\AsistentesTurno;
 use App\Services\BienExcelService;
 use App\Services\InventarioService;
 use Illuminate\Http\Request;
@@ -78,9 +80,12 @@ class InventarioController extends Controller
         $inventario->load(['programaEstudio.institucion', 'detalles']);
 
         [$enServicio, $fueraDeServicio] = $this->separarDetalles($inventario);
+        [$asistentes, $asistentesSinTurno] = $this->asistentesDeEntrega($inventario);
 
         return view('almacen.inventario.show', [
-            'inventario'      => $inventario,
+            'inventario'         => $inventario,
+            'asistentes'         => $asistentes,
+            'asistentesSinTurno' => $asistentesSinTurno,
             'grupos'          => $enServicio->groupBy(fn ($d) => $d->nombre_grupo ?: 'SIN GRUPO')->sortKeys(),
             'fueraDeServicio' => $fueraDeServicio,
             'totalEnServicio' => $enServicio->count(),
@@ -146,7 +151,7 @@ class InventarioController extends Controller
             'fueraDeServicio' => $fueraDeServicio,
             'totalEnServicio' => $enServicio->count(),
             'formato'         => $inventario->programaEstudio->institucion->formatoExportacion(),
-        ]);
+        ] + $this->responsablesEntrega($inventario));
     }
 
     public function exportarExcel(Inventario $inventario, BienExcelService $excelService)
@@ -158,26 +163,68 @@ class InventarioController extends Controller
         $bienes = $inventario->detalles
             ->sortBy([['nombre_grupo', 'asc'], ['cbi', 'asc']])
             ->map(fn ($d) => (object) [
+                'grupo_nombre'           => $d->nombre_grupo,
                 'cbi'                    => $d->cbi,
                 'descripcion'            => $d->descripcion,
                 'marca_nombre'           => $d->nombre_marca,
                 'modelo_nombre'          => $d->nombre_modelo,
                 'serie_medida'           => $d->serie_medida,
                 'estado_id'              => $d->estado_id,
+                'estado_nombre'          => $d->nombre_estado,
                 'otras_especificaciones' => $d->otras_especificaciones,
                 'sala_nombre'            => $inventario->nombre_sala,
             ])
             ->values();
 
-        $responsables = collect([$inventario->nombre_asistente_t1, $inventario->nombre_asistente_t2])
-            ->filter()->implode(' / ');
+        $entrega = $this->responsablesEntrega($inventario);
 
         return $excelService->exportar($bienes, [
-            'programa'     => $inventario->nombre_sala,
-            'fecha'        => $inventario->fecha_entrega?->format('d/m/Y'),
-            'docente'      => $inventario->nombre_coordinador,
-            'responsables' => $responsables,
+            'programa'      => $inventario->nombre_sala,
+            'fecha'         => $inventario->fecha_entrega?->format('d/m/Y'),
+            'docente'       => $inventario->nombre_coordinador,
+            'cargo_docente' => $inventario->nombre_coordinador ? 'Coordinador de ' . $inventario->programaEstudio->nombre : '',
+            'responsables'  => $entrega['responsables'],
+            'cargo_entrega' => $entrega['cargo_entrega'],
         ], $inventario->programaEstudio->institucion);
+    }
+
+    /**
+     * Asistentes por turno: los guardados en la toma (T1/T2) y, si ese dato quedó vacío,
+     * los actuales de la carrera. Sin turnos definidos se usan los asistentes asignados al programa.
+     *
+     * @return array{0: array<string, ?string>, 1: array<int, string>}
+     */
+    private function asistentesDeEntrega(Inventario $inventario): array
+    {
+        $programa = $inventario->programaEstudio;
+        $programa?->loadMissing(['asistenteT1', 'asistenteT2']);
+
+        $porTurno = [
+            'T1' => $inventario->nombre_asistente_t1 ?: $programa?->asistenteT1?->nombre_completo,
+            'T2' => $inventario->nombre_asistente_t2 ?: $programa?->asistenteT2?->nombre_completo,
+        ];
+
+        $sinTurno = [];
+        if ($programa && collect($porTurno)->filter()->isEmpty()) {
+            $sinTurno = $programa->asignaciones()
+                ->where('cargo', Usuario::ASISTENTE)
+                ->with('personal')
+                ->orderBy('id')
+                ->get()
+                ->map(fn ($a) => $a->personal?->nombre_completo)
+                ->filter()
+                ->values()
+                ->all();
+        }
+
+        return [$porTurno, $sinTurno];
+    }
+
+    private function responsablesEntrega(Inventario $inventario): array
+    {
+        [$porTurno, $sinTurno] = $this->asistentesDeEntrega($inventario);
+
+        return AsistentesTurno::formatear($porTurno, $sinTurno, $inventario->programaEstudio->nombre ?? null);
     }
 
     /** [en servicio, fuera de servicio]: los bienes con estado INACTIVO se listan aparte. */

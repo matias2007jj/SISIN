@@ -17,6 +17,7 @@
 
     <link href="{{ asset('css/menu.css') }}" rel="stylesheet">
     @stack('styles')
+    <link href="{{ asset('css/animaciones.css') }}" rel="stylesheet">
 </head>
 
 <body>
@@ -53,6 +54,8 @@
         if (btnClose) btnClose.addEventListener('click', () => toggleSidebar(false));
         if (backdrop) backdrop.addEventListener('click', () => toggleSidebar(false));
     </script>
+
+    <script src="{{ asset('js/animaciones.js') }}"></script>
 
     @stack('scripts')
 </body>

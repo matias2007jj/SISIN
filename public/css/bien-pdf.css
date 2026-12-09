@@ -199,11 +199,11 @@ body {
 .col-inv    { width: 5%; }
 .col-pat    { width: 9%; }
 .col-cbi    { width: 7%; }
-.col-desc   { width: 21%; }
+.col-desc   { width: 18%; }
 .col-marca  { width: 8%; }
 .col-modelo { width: 10%; }
 .col-serie  { width: 11%; }
-.col-estado { width: 4%; }
+.col-estado { width: 7%; }
 .col-otras  { width: 12%; }
 
 .tc { text-align: center; }
@@ -250,3 +250,5 @@ body {
     padding-top: 4px;
     line-height: 1.25;
 }
+.fila-grupo td { background: #d9d9d9; font-family: Arial, Helvetica, sans-serif; font-weight: bold; font-size: 9pt; text-align: left; padding: 4px 6px; border: 1px solid #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.fila-grupo { page-break-after: avoid; }

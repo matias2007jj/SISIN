@@ -66,6 +66,9 @@
                         'abreviatura' => $prog->abreviatura,
                         'observacion' => $prog->observacion,
                         'activo'      => $prog->activo,
+                        'id'              => $prog->id,
+                        'asistente_t1_id' => $prog->asistente_t1_id,
+                        'asistente_t2_id' => $prog->asistente_t2_id,
                     ];
                 @endphp
                 <tr>
@@ -117,6 +120,51 @@
         </tbody>
     </table>
 </div>
+
+@if ($esCoordinador)
+    <div class="d-flex justify-content-between align-items-center mt-4 mb-3">
+        <h5 class="text-white fw-bold mb-0">Personal de mi programa</h5>
+        <span class="badge-count">Total: {{ $miembros->count() }}</span>
+    </div>
+
+    <div class="table-responsive table-sisin-wrapper">
+        <table class="table table-sisin align-middle">
+            <thead>
+                <tr>
+                    <th style="min-width: 210px;">Apellidos y Nombres</th>
+                    <th style="width: 95px;">DNI</th>
+                    <th style="width: 130px;">Rol</th>
+                    <th style="min-width: 220px;">Programa de Estudio</th>
+                    <th style="min-width: 170px;">Contacto</th>
+                    <th class="text-center" style="width: 100px;">Estado</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse ($miembros as $m)
+                    <tr>
+                        <td><span class="brand-chip-title">{{ $m->personal?->nombre_completo ?? $m->username }}</span></td>
+                        <td class="text-fecha">{{ $m->personal?->dni ?? '-' }}</td>
+                        <td><span class="badge-rol">{{ $m->rol_etiqueta }}</span></td>
+                        <td class="text-fecha">{{ $m->programas->pluck('nombre')->join(', ') }}</td>
+                        <td class="text-fecha">
+                            {{ $m->personal?->celular ?: '-' }}
+                            @if ($m->personal?->email)
+                                <br>{{ $m->personal->email }}
+                            @endif
+                        </td>
+                        <td class="text-center">
+                            <span class="{{ $m->activo ? 'badge-estado-activo' : 'badge-estado-inactivo' }}">{{ $m->activo ? 'ACTIVO' : 'INACTIVO' }}</span>
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">No hay personal asignado a su programa.</td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+@endif
 @endsection
 
 @if ($puedeGestionar)
@@ -166,6 +214,24 @@
                         </div>
                     </div>
 
+                    <div class="js-solo-editar px-4 pb-3">
+                        @foreach (['asistente_t1_id' => 'Asistente T1 (turno 1)', 'asistente_t2_id' => 'Asistente T2 (turno 2)'] as $campo => $etiqueta)
+                            <div class="campo mb-2">
+                                <label for="{{ $campo }}">{{ $etiqueta }}</label>
+                                <select id="{{ $campo }}" name="{{ $campo }}" class="js-turno">
+                                    <option value="">Sin asignar</option>
+                                    @foreach ($programas as $p)
+                                        @foreach ($p->asignaciones as $a)
+                                            @if ($a->personal)
+                                                <option value="{{ $a->personal_id }}" data-programa="{{ $p->id }}">{{ $a->personal->nombre_completo }}</option>
+                                            @endif
+                                        @endforeach
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endforeach
+                    </div>
+
                     <div class="modal-footer">
                         <button type="button" class="btn btn-cancelar" data-bs-dismiss="modal">Cancelar</button>
                         <button type="submit" class="btn btn-guardar">Guardar</button>
@@ -180,4 +246,22 @@
 
 @push('scripts')
 <script src="{{ asset('js/organizacion.js') }}"></script>
+@endpush
+@push('scripts')
+<script>
+// Cada programa muestra solo a sus propios asistentes
+document.addEventListener('registro:abrir', (ev) => {
+    const datos = ev.detail;
+    document.querySelectorAll('.js-turno').forEach((select) => {
+        Array.from(select.options).forEach((op) => {
+            const visible = !op.value || (datos && op.dataset.programa === String(datos.id));
+            op.hidden = !visible;
+            op.disabled = !visible;
+        });
+        const actual = datos ? String(datos[select.name] ?? '') : '';
+        const opcion = Array.from(select.options).find((op) => !op.disabled && op.value === actual);
+        if (opcion) opcion.selected = true; else select.value = '';
+    });
+});
+</script>
 @endpush

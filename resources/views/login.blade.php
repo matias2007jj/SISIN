@@ -16,6 +16,8 @@
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="{{ asset('css/login.css') }}" rel="stylesheet" type="text/css" />
+    <link href="{{ asset('css/animaciones.css') }}" rel="stylesheet" type="text/css" />
+    <script src="{{ asset('js/animaciones.js') }}" defer></script>
 </head>
 
 <body class="auth-split-body">

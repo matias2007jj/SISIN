@@ -7,6 +7,7 @@ use App\Models\Institucion;
 use App\Models\ProgramaEstudio;
 use App\Models\Sala;
 use App\Models\Usuario;
+use App\Support\AsistentesTurno;
 use App\Services\BienExcelService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -201,10 +202,14 @@ class BienController extends Controller
     public function exportarExcel(Request $request, BienExcelService $excelService)
     {
         [$bienes, $nombrePrograma] = $this->consultaExportacion($request);
+        $institucion = $this->institucionParaExportar();
+        $metadatos   = ['programa' => $nombrePrograma] + $this->responsables($bienes);
 
-        return $excelService->exportar($bienes, [
-            'programa' => $nombrePrograma,
-        ], $this->institucionParaExportar());
+        // Superusuario en vista global: conserva su formato general.
+        // Con institución: reporte de Bienes (diseño propio, distinto al de la toma de inventario).
+        return $institucion === null
+            ? $excelService->exportar($bienes, $metadatos, null)
+            : $excelService->exportarReporte($bienes, $metadatos, $institucion);
     }
 
     public function exportarPdf(Request $request)
@@ -228,7 +233,7 @@ class BienController extends Controller
             'tituloSala'     => $tituloSala,
             'fechaHoy'       => date('d/m/Y'),
             'formato'        => $institucion->formatoExportacion(),
-        ]);
+        ] + $this->responsables($bienes));
     }
 
     public function importarExcel(Request $request, BienExcelService $excelService)
@@ -244,10 +249,10 @@ class BienController extends Controller
         );
 
         $request->validate([
-            'archivo' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:15360'],
+            'archivo' => ['required', 'file', 'mimes:xlsx,xls,ods,csv,txt', 'max:15360'],
         ], [
             'archivo.required' => 'Debe seleccionar un archivo Excel o CSV.',
-            'archivo.mimes'    => 'El archivo debe tener extensión .xlsx, .xls o .csv.',
+            'archivo.mimes'    => 'El archivo debe ser .xlsx, .xls, .ods o .csv.',
         ]);
 
         $programaId = (int) $request->input('programa_estudio_id');
@@ -259,18 +264,60 @@ class BienController extends Controller
         }
         abort_unless($user->puedeUsarPrograma($programaId), 403, 'No tiene acceso al programa de estudio seleccionado.');
 
-        $resultado      = $excelService->importar($request->file('archivo'), $programaId);
+        $salaElegida = null;
+        if ($request->filled('sala_id')) {
+            $salaElegida = Sala::where('programa_estudio_id', $programaId)->find((int) $request->input('sala_id'));
+            if (! $salaElegida) {
+                return back()->withErrors(['archivo' => 'La sala de destino no pertenece al programa de estudio seleccionado.']);
+            }
+        }
+
+        $resultado      = $excelService->importar($request->file('archivo'), $programaId, $salaElegida);
         $nombrePrograma = ProgramaEstudio::find($programaId)?->nombre ?? '';
 
-        return redirect()->route('bienes.index')->with(
-            'success',
-            "Importación completada en {$nombrePrograma}: {$resultado['creados']} bienes creados y {$resultado['actualizados']} actualizados."
-        );
+        $mensaje = "Importación completada en {$nombrePrograma}: {$resultado['creados']} bienes creados y {$resultado['actualizados']} actualizados.";
+
+        return redirect()->route('bienes.index')->with('success', $mensaje);
     }
 
     public function plantillaExcel(BienExcelService $excelService)
     {
         return $excelService->descargarPlantilla();
+    }
+
+    /** Coordinador y asistentes T1/T2, solo si lo exportado es de un único programa. */
+    private function responsables($bienes): array
+    {
+        $ids = $bienes->pluck('programa_estudio_id')->filter()->unique();
+        $programa = $ids->count() === 1
+            ? ProgramaEstudio::with(['coordinador', 'asistenteT1', 'asistenteT2'])->find($ids->first())
+            : null;
+
+        $coordinador = (string) $programa?->coordinador?->nombre_completo;
+
+        $porTurno = [
+            'T1' => $programa?->asistenteT1?->nombre_completo,
+            'T2' => $programa?->asistenteT2?->nombre_completo,
+        ];
+
+        // Sin turnos definidos: salen los asistentes asignados al programa
+        $sinTurno = [];
+        if ($programa && collect($porTurno)->filter()->isEmpty()) {
+            $sinTurno = $programa->asignaciones()
+                ->where('cargo', Usuario::ASISTENTE)
+                ->with('personal')
+                ->orderBy('id')
+                ->get()
+                ->map(fn ($a) => $a->personal?->nombre_completo)
+                ->filter()
+                ->values()
+                ->all();
+        }
+
+        return [
+            'docente'       => $coordinador,
+            'cargo_docente' => $coordinador !== '' ? 'Coordinador de ' . $programa->nombre : '',
+        ] + AsistentesTurno::formatear($porTurno, $sinTurno, $programa?->nombre);
     }
 
     private function institucionParaExportar(): ?Institucion
@@ -338,6 +385,7 @@ class BienController extends Controller
                 'e.nombre as estado_nombre'
             )
             ->orderBy('i.nombre')
+            ->orderBy('g.nombre')
             ->orderBy('s.nombre')
             ->orderBy('b.id')
             ->get();
