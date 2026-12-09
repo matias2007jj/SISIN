@@ -306,8 +306,9 @@ class BienExcelService
         $sheet->getRowDimension(2)->setRowHeight(28);
         $sheet->getStyle("A2:{$ultima}2")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THICK)->getColor()->setRGB($azul);
 
-        if (! empty($formato['logo']) && function_exists('imagecreatefromstring')) {
-            $img = @imagecreatefromstring($formato['logo']);
+        $logoReporteBin = $this->extraerBinarioLogo($formato['logo'] ?? null);
+        if ($logoReporteBin !== null && function_exists('imagecreatefromstring')) {
+            $img = @imagecreatefromstring($logoReporteBin);
             if ($img !== false) {
                 $logo = new MemoryDrawing();
                 $logo->setImageResource($img);
@@ -756,6 +757,7 @@ class BienExcelService
 
         $drawings      = $sheet->getDrawingCollection();
         $logoBin       = null;
+        $logoPlantilla = null;
         $indicesQuitar = [];
 
         foreach ($drawings as $idx => $drawing) {
@@ -766,13 +768,9 @@ class BienExcelService
             $coord  = $drawing->getCoordinates();
 
             if ($nombre === '13 Imagen' || $coord === 'G2') {
-                if ($formato === null) {
-                    $data = @file_get_contents($drawing->getPath());
-                    if ($data !== false) {
-                        $logoBin = $data;
-                    }
-                } else {
-                    $logoBin = $formato['logo'] ?? null;
+                $data = @file_get_contents($drawing->getPath());
+                if ($data !== false) {
+                    $logoPlantilla = $data;
                 }
                 $indicesQuitar[] = $idx;
             } elseif ($nombre === '7 Imagen' || $coord === 'F1') {
@@ -786,6 +784,16 @@ class BienExcelService
         foreach ($indicesQuitar as $idx) {
             unset($drawings[$idx]);
         }
+
+        if ($formato === null) {
+            $logoBin = $logoPlantilla;
+        } else {
+            $logoBin = $this->extraerBinarioLogo($formato['logo'] ?? null) ?? $logoPlantilla;
+        }
+
+        $logoSrc = ($logoBin !== null && function_exists('imagecreatefromstring'))
+            ? @imagecreatefromstring($logoBin)
+            : false;
 
         $w   = 600;
         $h   = 172;
@@ -804,24 +812,21 @@ class BienExcelService
         $this->dibujarRectanguloRedondeado($img, 0, 0, $w - 1, $h - 1, 28, $bordeColor);
         $this->dibujarRectanguloRedondeado($img, 4, 4, $w - 5, $h - 5, 24, $blanco);
 
-        if ($logoBin !== null) {
-            $logoSrc = @imagecreatefromstring($logoBin);
-            if ($logoSrc) {
-                $logoSize = 132;
-                imagecopyresampled(
-                    $img,
-                    $logoSrc,
-                    26,
-                    (int) (($h - $logoSize) / 2),
-                    0,
-                    0,
-                    $logoSize,
-                    $logoSize,
-                    imagesx($logoSrc),
-                    imagesy($logoSrc)
-                );
-                imagedestroy($logoSrc);
-            }
+        if ($logoSrc !== false) {
+            $logoSize = 132;
+            imagecopyresampled(
+                $img,
+                $logoSrc,
+                26,
+                (int) (($h - $logoSize) / 2),
+                0,
+                0,
+                $logoSize,
+                $logoSize,
+                imagesx($logoSrc),
+                imagesy($logoSrc)
+            );
+            imagedestroy($logoSrc);
         }
 
         $fuentesPosibles = [
@@ -856,7 +861,7 @@ class BienExcelService
 
             $altoTotal = array_sum($alturas) + $gap * (count($lineas) - 1);
             $y         = (int) (($h - $altoTotal) / 2) + $alturas[0];
-            $centroX   = $logoBin !== null ? 385 : (int) ($w / 2);
+            $centroX   = $logoSrc !== false ? 385 : (int) ($w / 2);
 
             foreach ($lineas as $i => $linea) {
                 $x = max(8, (int) ($centroX - ($anchos[$i] / 2)));
@@ -882,6 +887,41 @@ class BienExcelService
         $drawings[] = $mem;
 
         return $textoDibujado;
+    }
+
+    private function extraerBinarioLogo(mixed $logo): ?string
+    {
+        if (! is_string($logo) || $logo === '') {
+            return null;
+        }
+
+        if (str_starts_with($logo, 'data:image/')) {
+            $pos = strpos($logo, ',');
+            if ($pos !== false) {
+                $decodificado = base64_decode(substr($logo, $pos + 1), true);
+                return $decodificado !== false ? $decodificado : null;
+            }
+        }
+
+        if (is_file($logo)) {
+            $data = @file_get_contents($logo);
+            return $data !== false ? $data : null;
+        }
+
+        $rutaPublic = public_path(ltrim($logo, '/'));
+        if (is_file($rutaPublic)) {
+            $data = @file_get_contents($rutaPublic);
+            return $data !== false ? $data : null;
+        }
+
+        if (preg_match('/^[A-Za-z0-9+\/=\r\n]+$/', $logo) && strlen($logo) > 100) {
+            $decodificado = base64_decode($logo, true);
+            if ($decodificado !== false) {
+                return $decodificado;
+            }
+        }
+
+        return $logo;
     }
 
     private function dibujarRectanguloRedondeado($img, int $x1, int $y1, int $x2, int $y2, int $radio, int $color): void
