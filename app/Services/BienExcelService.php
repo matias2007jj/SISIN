@@ -515,7 +515,9 @@ class BienExcelService
         $textoEnImagen = $this->construirTarjetaInstituto($sheet, $formato);
 
         if (! $textoEnImagen) {
-            $sheet->mergeCells('H2:H5');
+            if (! array_key_exists('H2:H5', $sheet->getMergeCells())) {
+                $sheet->mergeCells('H2:H5');
+            }
             $sheet->setCellValue('H2', implode("\n", $formato['lineas'] ?? ['I.E.S.T.P.', 'JULIO CÉSAR', 'TELLO']));
             $sheet->getStyle('H2:H5')->applyFromArray([
                 'font'      => ['name' => 'Times New Roman', 'size' => 10, 'bold' => true],
@@ -527,7 +529,9 @@ class BienExcelService
             ]);
         }
 
-        $sheet->mergeCells('J1:L5');
+        if (! array_key_exists('J1:L5', $sheet->getMergeCells())) {
+            $sheet->mergeCells('J1:L5');
+        }
         $sheet->setCellValue('J1', 'INVENTARIO DE ' . $tituloSalaUpper);
         $sheet->getStyle('J1:L5')->applyFromArray([
             'font'      => ['name' => 'Arial', 'size' => 14, 'bold' => true],
@@ -609,9 +613,24 @@ class BienExcelService
         $sheet->setCellValue('E13', 'CODIGO PATRIMONIAL');
 
         $estiloFilaBase = $sheet->getStyle('A14:L14')->exportArray();
-        $filaActual     = 14;
+
+        // Limpiar combinaciones de celdas y contenido residual de la plantilla desde la fila 14 hacia abajo
+        foreach ($sheet->getMergeCells() as $rangoMerge) {
+            if (preg_match('/^[A-Z]+(\d+):/', $rangoMerge, $mRow) && (int) $mRow[1] >= 14) {
+                $sheet->unmergeCells($rangoMerge);
+            }
+        }
+        $maxFilaPrevia = max(35, $sheet->getHighestRow());
+        for ($r = 14; $r <= $maxFilaPrevia; $r++) {
+            for ($c = 0; $c < 12; $c++) {
+                $sheet->setCellValue(chr(65 + $c) . $r, null);
+            }
+        }
+
+        $filaActual = 14;
 
         if ($listaBienes->isEmpty()) {
+            $sheet->getStyle('A14:L14')->applyFromArray($estiloFilaBase);
             $sheet->setCellValue('A14', 1);
             $sheet->getStyle('A14:L14')->getAlignment()->setWrapText(true);
             $filaActual = 15;
@@ -755,10 +774,11 @@ class BienExcelService
             return false;
         }
 
-        $drawings      = $sheet->getDrawingCollection();
-        $logoBin       = null;
-        $logoPlantilla = null;
-        $indicesQuitar = [];
+        $drawings       = $sheet->getDrawingCollection();
+        $logoBin        = null;
+        $logoPlantilla  = null;
+        $tieneDrelmHoja = false;
+        $indicesQuitar  = [];
 
         foreach ($drawings as $idx => $drawing) {
             if (! ($drawing instanceof Drawing)) {
@@ -773,16 +793,44 @@ class BienExcelService
                     $logoPlantilla = $data;
                 }
                 $indicesQuitar[] = $idx;
-            } elseif ($nombre === '7 Imagen' || $coord === 'F1') {
+            } elseif ($nombre === '7 Imagen' || $nombre === 'TarjetaInstituto' || $coord === 'F1') {
                 $indicesQuitar[] = $idx;
-            } elseif ($formato !== null && empty($formato['logo_drelm']) && ($nombre === '3 Imagen' || $coord === 'B2')) {
+            } elseif ($nombre === '3 Imagen' || $coord === 'B2') {
+                if ($formato !== null && empty($formato['logo_drelm'])) {
+                    $indicesQuitar[] = $idx;
+                } else {
+                    $tieneDrelmHoja = true;
+                }
+            }
+        }
+
+        foreach ($drawings as $idx => $drawing) {
+            if ($drawing instanceof MemoryDrawing && $drawing->getName() === 'TarjetaInstituto') {
                 $indicesQuitar[] = $idx;
             }
         }
 
+        $indicesQuitar = array_unique($indicesQuitar);
         rsort($indicesQuitar);
         foreach ($indicesQuitar as $idx) {
             unset($drawings[$idx]);
+        }
+
+        if (! $tieneDrelmHoja && ! empty($formato['logo_drelm']) && function_exists('imagecreatefromstring')) {
+            $drelmBin = $this->extraerBinarioLogo($formato['logo_drelm']);
+            $drelmSrc = $drelmBin !== null ? @imagecreatefromstring($drelmBin) : false;
+            if ($drelmSrc !== false) {
+                $memDrelm = new MemoryDrawing();
+                $memDrelm->setName('LogoDrelm');
+                $memDrelm->setImageResource($drelmSrc);
+                $memDrelm->setRenderingFunction(MemoryDrawing::RENDERING_PNG);
+                $memDrelm->setMimeType(MemoryDrawing::MIMETYPE_PNG);
+                $memDrelm->setCoordinates('C1');
+                $memDrelm->setOffsetX(10);
+                $memDrelm->setOffsetY(6);
+                $memDrelm->setHeight(84);
+                $drawings[] = $memDrelm;
+            }
         }
 
         if ($formato === null) {
