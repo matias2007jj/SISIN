@@ -194,7 +194,6 @@
 </div>
 
 @if (!$global && $puedeRegistrar)
-{{-- Modal para Importar Excel con Formato Oficial --}}
 <div class="modal fade" id="modalImportarBien" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form id="formImportarBienExcel" method="POST" action="{{ route('bienes.importar.excel') }}" enctype="multipart/form-data" class="modal-content mi-modal">
@@ -260,7 +259,6 @@
     </div>
 </div>
 
-{{-- Modal Nuevo / Editar Bien --}}
 <div class="modal fade" id="modalBien" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <form id="formBien" method="POST" action="{{ route('bienes.store') }}" data-store-url="{{ route('bienes.store') }}" class="modal-content mi-modal">
@@ -420,14 +418,27 @@
                         </select>
                     </div>
 
-                    <div class="col-md-8 campo">
+                    <div class="col-md-4 campo">
                         <label for="serie_medida">Serie / Medida</label>
                         <input type="text" name="serie_medida" id="serie_medida" maxlength="100" class="text-uppercase" placeholder="NRO. DE SERIE O MEDIDAS">
+                    </div>
+
+                    <div class="col-md-4 campo">
+                        <label for="codigo_patrimonial">Código Patrimonial</label>
+                        <input type="text" name="codigo_patrimonial" id="codigo_patrimonial" maxlength="30" class="text-uppercase" placeholder="EJ. 740899500001">
                     </div>
 
                     <div class="col-12 campo">
                         <label for="otras_especificaciones">Otras Especificaciones</label>
                         <input type="text" name="otras_especificaciones" id="otras_especificaciones" maxlength="100" class="text-uppercase" placeholder="OBSERVACIONES O DETALLES ADICIONALES">
+                    </div>
+
+                    <div class="col-12 campo">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="mb-0">Códigos de Inventario Anteriores (Stickers por año)</label>
+                            <button type="button" class="btn btn-outline-success btn-sm" id="btnAgregarCodigoInv">+ Agregar año</button>
+                        </div>
+                        <div id="contenedorCodigosInv" class="d-flex flex-column gap-2"></div>
                     </div>
 
                     <div class="col-12 campo">
@@ -451,7 +462,6 @@
     </div>
 </div>
 
-{{-- Mini-modal reutilizable para creación rápida de Sala, Grupo, Tipo, Marca o Modelo --}}
 <div class="modal fade modal-catalogo-rapido" id="modalCatalogoRapido" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm modal-catalogo-rapido-dialog">
         <form id="formCatalogoRapido" class="modal-content mi-modal modal-catalogo-rapido-content">
@@ -520,7 +530,6 @@
         if (btnLimpiarBusq) btnLimpiarBusq.addEventListener('click', () => setTimeout(actualizarEnlacesExportar, 0));
         actualizarEnlacesExportar();
 
-        // Sala de destino: solo las del programa elegido
         const progImp = document.getElementById('programaImportarBien');
         const salaImp = document.getElementById('salaImportarBien');
         function filtrarSalasImportar() {
@@ -544,6 +553,46 @@
                 filtrarSalasImportar();
             });
         }
+
+        const codigosPorBien = @json($codigosHistoricos ?? []);
+        const contCodigos    = document.getElementById('contenedorCodigosInv');
+        const btnAddCodigo   = document.getElementById('btnAgregarCodigoInv');
+        let idxCodigo        = 0;
+
+        function agregarFilaCodigoInv(anio = '', codigo = '') {
+            if (!contCodigos) return;
+            const i = idxCodigo++;
+            const div = document.createElement('div');
+            div.className = 'd-flex gap-2 align-items-center';
+            div.innerHTML = `
+                <input type="number" name="codigos_inv[${i}][anio]" value="${anio}" min="2000" max="2099" placeholder="Año (ej. 2025)" class="form-control form-control-sm" style="max-width: 140px;">
+                <input type="text" name="codigos_inv[${i}][codigo]" value="${codigo}" maxlength="30" placeholder="N° Inventario (ej. 43846)" class="form-control form-control-sm text-uppercase">
+                <button type="button" class="btn btn-outline-danger btn-sm" onclick="this.parentElement.remove()">&times;</button>
+            `;
+            contCodigos.appendChild(div);
+        }
+
+        if (btnAddCodigo) {
+            btnAddCodigo.addEventListener('click', () => agregarFilaCodigoInv());
+        }
+
+        document.getElementById('btnNuevoBien')?.addEventListener('click', () => {
+            const inputPat = document.getElementById('codigo_patrimonial');
+            if (inputPat) inputPat.value = '';
+            if (contCodigos) contCodigos.innerHTML = '';
+        });
+
+        document.querySelectorAll('.btn-editar').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const bien = JSON.parse(btn.dataset.bien || '{}');
+                const inputPat = document.getElementById('codigo_patrimonial');
+                if (inputPat) inputPat.value = bien.codigo_patrimonial || '';
+                if (contCodigos) {
+                    contCodigos.innerHTML = '';
+                    (codigosPorBien[bien.id] || []).forEach((item) => agregarFilaCodigoInv(item.anio, item.codigo_inventario));
+                }
+            });
+        });
     });
     </script>
 @endpush

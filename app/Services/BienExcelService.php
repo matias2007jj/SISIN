@@ -34,7 +34,6 @@ class BienExcelService
     public function importar(UploadedFile $archivo, int $programaId, ?Sala $salaElegida = null): array
     {
         $registros = $this->leerArchivo($archivo);
-        $lector    = new LectorExcelFlexible();
         $repetidos = [];
 
         if (empty($registros)) {
@@ -51,7 +50,7 @@ class BienExcelService
         DB::transaction(function () use (
             $registros, $programaId, $usuarioId,
             &$creados, &$actualizados, &$erroresFilas,
-            $lector, &$repetidos, $salaElegida
+            &$repetidos, $salaElegida
         ) {
             $grupoPorDefecto = Grupo::firstOrCreate(['nombre' => 'GENERAL', 'programa_estudio_id' => $programaId]);
             $tipoPorDefecto  = Tipo::firstOrCreate(['nombre' => 'EQUIPO / MOBILIARIO', 'programa_estudio_id' => $programaId]);
@@ -62,7 +61,6 @@ class BienExcelService
             foreach ($registros as $reg) {
                 $hoja        = (string) ($reg['hoja'] ?? 'INVENTARIO');
                 $fila        = (int) ($reg['fila'] ?? 0);
-                // La sala del archivo tiene prioridad; si no trae, se usa la elegida en la ventana
                 $salaArchivo = trim((string) ($reg['sala'] ?? ''));
                 $salaNombre  = mb_substr(mb_strtoupper($salaArchivo !== '' ? $salaArchivo : (string) $salaElegida?->nombre, 'UTF-8'), 0, 60);
                 $cbi         = mb_strtoupper(trim((string) ($reg['cbi'] ?? '')), 'UTF-8');
@@ -70,15 +68,13 @@ class BienExcelService
 
                 $otrasArchivo = $reg['otras'];
 
-                if ($lector->sinValor($cbi)) {
-                    // Código provisional estable: reimportar el mismo archivo actualiza, no duplica.
+                if ($this->esValorVacio($cbi)) {
                     $clave = implode('|', [$programaId, $salaNombre, $reg['grupo'], $descripcion, $reg['inventario'], $reg['serie']]);
                     $repetidos[$clave] = ($repetidos[$clave] ?? 0) + 1;
                     $cbi = 'SC' . strtoupper(substr(md5($clave . '|' . $repetidos[$clave]), 0, 8));
 
-                    // Conserva el código de inventario anotado en el archivo
-                    if (! $lector->sinValor($reg['inventario'])) {
-                        $otrasArchivo = trim('INV: ' . $reg['inventario'] . ' ' . $otrasArchivo);
+                    if (! $this->esValorVacio($reg['inventario'])) {
+                        $otrasArchivo = trim('INV: ' . $reg['inventario'] . ' ' . (string) $otrasArchivo);
                     }
                 }
 
@@ -98,7 +94,6 @@ class BienExcelService
                     ->whereNull('deleted_at')
                     ->first();
 
-                // Si el archivo no indica sala, un bien ya registrado se queda donde está
                 if ($bienExistente && $salaNombre === '' && $bienExistente->sala) {
                     $salaNombre = $bienExistente->sala->nombre;
                 }
@@ -121,7 +116,7 @@ class BienExcelService
                 $modelo = $this->obtenerOCrearCatalogoPrograma(Modelo::class, (string) ($reg['modelo'] ?? ''), $programaId);
 
                 $serieRaw = mb_strtoupper(trim((string) ($reg['serie'] ?? '')), 'UTF-8');
-                $serie    = ($serieRaw === '' || in_array($serieRaw, ['S/SERIE', 'S/S', 'S/N', '-'], true))
+                $serie    = ($serieRaw === '' || in_array($serieRaw, ['S/SERIE', 'S/S', 'S/N', 'S/C', 'S/E', '-', 'MEDIR'], true))
                     ? null
                     : mb_substr($serieRaw, 0, 100);
 
@@ -139,8 +134,8 @@ class BienExcelService
                     continue;
                 }
 
-                $grupo = $this->obtenerOCrearCatalogoPrograma(Grupo::class, (string) $reg['grupo'], $programaId);
-                $tipo  = $this->obtenerOCrearCatalogoPrograma(Tipo::class, (string) $reg['tipo'], $programaId);
+                $grupo = $this->obtenerOCrearCatalogoPrograma(Grupo::class, (string) ($reg['grupo'] ?? ''), $programaId);
+                $tipo  = $this->obtenerOCrearCatalogoPrograma(Tipo::class, (string) ($reg['tipo'] ?? ''), $programaId);
 
                 if ($bienExistente) {
                     if ((int) $bienExistente->sala?->programa_estudio_id !== $programaId) {
@@ -148,7 +143,6 @@ class BienExcelService
                         continue;
                     }
 
-                    // Columnas que el archivo no trae: se mantiene lo guardado
                     $marcaId  = $reg['marca'] === null ? $bienExistente->marca_id : $marca?->id;
                     $modeloId = $reg['modelo'] === null ? $bienExistente->modelo_id : $modelo?->id;
                     if ($reg['serie'] === null) {
@@ -175,6 +169,7 @@ class BienExcelService
                         $otras,
                         $usuarioId,
                     ]);
+                    $bienId = $bienExistente->id;
                     $actualizados++;
                 } else {
                     DB::statement('CALL sp_guardar_bien(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
@@ -190,8 +185,11 @@ class BienExcelService
                         $otras,
                         $usuarioId,
                     ]);
+                    $bienId = DB::table('bienes')->where('cbi', $cbi)->whereNull('deleted_at')->value('id');
                     $creados++;
                 }
+
+                $this->guardarCodigosImportados($bienId, $reg);
             }
 
             if (! empty($erroresFilas)) {
@@ -206,10 +204,42 @@ class BienExcelService
         ];
     }
 
-    /**
-     * Sin institución (superusuario en vista global) => diseño propio del superusuario.
-     * Con institución (la elegida abajo a la izquierda, o la del usuario) => diseño de esa institución.
-     */
+    private function guardarCodigosImportados(?int $bienId, array $reg): void
+    {
+        if (! $bienId) {
+            return;
+        }
+
+        $patrimonial = mb_strtoupper(trim((string) ($reg['codigo_patrimonial'] ?? '')), 'UTF-8');
+        if (! $this->esValorVacio($patrimonial)) {
+            DB::table('bienes')->where('id', $bienId)->update([
+                'codigo_patrimonial' => mb_substr($patrimonial, 0, 30),
+            ]);
+        }
+
+        $historicos = $reg['codigos_inv'] ?? [];
+        if (! is_array($historicos) || empty($historicos)) {
+            return;
+        }
+
+        foreach ($historicos as $anio => $codigo) {
+            $anioInt   = (int) $anio;
+            $codigoStr = mb_strtoupper(trim((string) $codigo), 'UTF-8');
+            if ($anioInt < 2000 || $anioInt > 2099 || $this->esValorVacio($codigoStr)) {
+                continue;
+            }
+
+            DB::table('bien_codigos_inventario')->updateOrInsert(
+                ['bien_id' => $bienId, 'anio' => $anioInt],
+                [
+                    'codigo_inventario' => mb_substr($codigoStr, 0, 30),
+                    'updated_at'        => now(),
+                    'created_at'        => now(),
+                ]
+            );
+        }
+    }
+
     public function exportar(iterable $bienes, array $metadatos = [], ?Institucion $institucion = null): StreamedResponse
     {
         $listaBienes = collect($bienes);
@@ -232,10 +262,6 @@ class BienExcelService
         );
     }
 
-    /**
-     * Excel de la pantalla Bienes (diseño propio, distinto al formato oficial de la toma de inventario).
-     * Agrupado por sala, con resumen, filtros y panel congelado.
-     */
     public function exportarReporte(iterable $bienes, array $metadatos = [], ?Institucion $institucion = null): StreamedResponse
     {
         $lista = collect($bienes)->sortBy([['sala_nombre', 'asc'], ['grupo_nombre', 'asc'], ['cbi', 'asc']])->values();
@@ -257,7 +283,6 @@ class BienExcelService
         }
         $ultima = 'J';
 
-        // Encabezado: logo + institución + título
         $nombreInst = implode(' ', $formato['lineas'] ?? ['SISIN']);
         $sheet->mergeCells('D1:G2');
         $sheet->setCellValue('D1', $nombreInst);
@@ -296,7 +321,6 @@ class BienExcelService
             }
         }
 
-        // Resumen
         $porEstado = $lista->groupBy(fn ($b) => mb_strtoupper((string) ($b->estado_nombre ?: 'SIN ESTADO'), 'UTF-8'))->map->count();
         $resumen   = [
             'BIENES' => $lista->count(),
@@ -315,7 +339,6 @@ class BienExcelService
         ]);
         $sheet->getRowDimension(4)->setRowHeight(26);
 
-        // Coordinador / asistentes (solo si se exporta un único programa)
         $fila = 6;
         foreach ([['Programa', $metadatos['programa'] ?? ''], ['Coordinador', $metadatos['docente'] ?? ''], ['Asistente(s)', $metadatos['responsables'] ?? '']] as [$etiqueta, $valor]) {
             if ((string) $valor === '') {
@@ -331,7 +354,6 @@ class BienExcelService
         }
         $fila++;
 
-        // Encabezado de tabla
         $cabeceras = ['N°', 'CBI', 'DESCRIPCIÓN', 'TIPO', 'GRUPO', 'MARCA', 'MODELO', 'SERIE / MEDIDA', 'ESTADO', 'OTRAS ESPECIFICACIONES'];
         $filaCabecera = $fila;
         foreach ($cabeceras as $i => $texto) {
@@ -360,7 +382,6 @@ class BienExcelService
         }
 
         foreach ($lista->groupBy(fn ($b) => (string) ($b->sala_nombre ?: 'SIN SALA')) as $sala => $items) {
-            // Banda de sala
             $sheet->mergeCells("A{$fila}:{$ultima}{$fila}");
             $sheet->setCellValue("A{$fila}", 'SALA: ' . mb_strtoupper($sala, 'UTF-8') . '   (' . $items->count() . ' bienes)');
             $sheet->getStyle("A{$fila}:{$ultima}{$fila}")->applyFromArray([
@@ -394,7 +415,7 @@ class BienExcelService
                     'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
                     'borders'   => ['bottom' => ['borderStyle' => Border::BORDER_HAIR, 'color' => ['rgb' => '94A3B8']]],
                 ]);
-                if ($n % 2 === 1) { // filas pares con zebra
+                if ($n % 2 === 1) {
                     $sheet->getStyle("A{$fila}:{$ultima}{$fila}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($zebra);
                 }
                 $sheet->getStyle("A{$fila}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -408,7 +429,6 @@ class BienExcelService
                 $fila++;
             }
 
-            // Subtotal de la sala
             $sheet->mergeCells("A{$fila}:{$ultima}{$fila}");
             $sheet->setCellValue("A{$fila}", 'Total en ' . $sala . ': ' . $items->count());
             $sheet->getStyle("A{$fila}")->applyFromArray([
@@ -418,7 +438,6 @@ class BienExcelService
             $fila += 2;
         }
 
-        // Total general
         $sheet->mergeCells("A{$fila}:{$ultima}{$fila}");
         $sheet->setCellValue("A{$fila}", 'TOTAL GENERAL: ' . $lista->count() . ' bienes');
         $sheet->getStyle("A{$fila}:{$ultima}{$fila}")->applyFromArray([
@@ -469,11 +488,9 @@ class BienExcelService
             }
         }
 
-        // Si no existe (o no se puede leer) la plantilla oficial, se construye el mismo formato desde cero.
         $spreadsheet ??= $this->crearFormatoBase();
         $sheet         = $spreadsheet->getActiveSheet();
 
-        // Vista Normal (quita las marcas de agua grises "Página 1 / Página 2" y líneas azules)
         $sheet->getSheetView()->setView(SheetView::SHEETVIEW_NORMAL);
 
         $salasUnicas = $listaBienes->pluck('sala_nombre')->filter()->unique();
@@ -488,14 +505,12 @@ class BienExcelService
             $sheet->unmergeCells('A3:L3');
         }
 
-        // Anchos de columna equilibrados
         $sheet->getColumnDimension('G')->setWidth(35);
         $sheet->getColumnDimension('H')->setWidth(16);
         $sheet->getColumnDimension('J')->setWidth(25);
         $sheet->getColumnDimension('K')->setWidth(13);
         $sheet->getColumnDimension('L')->setWidth(42);
 
-        // Construir tarjeta única con marco redondeado + escudo J.C. Tello + texto I.E.S.T.P. JULIO CÉSAR TELLO
         $textoEnImagen = $this->construirTarjetaInstituto($sheet, $formato);
 
         if (! $textoEnImagen) {
@@ -511,7 +526,6 @@ class BienExcelService
             ]);
         }
 
-        // Recuadro gris superior derecho: INVENTARIO DE ...
         $sheet->mergeCells('J1:L5');
         $sheet->setCellValue('J1', 'INVENTARIO DE ' . $tituloSalaUpper);
         $sheet->getStyle('J1:L5')->applyFromArray([
@@ -533,33 +547,66 @@ class BienExcelService
             ],
         ]);
 
-        // Datos del responsable propios de la institución (sin formato = plantilla oficial tal cual)
         if ($formato !== null) {
-            foreach (['G7', 'J7', 'G9', 'J9'] as $celda) {
+            foreach (['D7', 'G7', 'J7', 'D9', 'G9', 'J9'] as $celda) {
                 $sheet->setCellValue($celda, '');
             }
-            // Reporte de una toma de inventario: coordinador y asistentes de esa toma
             if (! empty($metadatos['docente'])) {
-                $sheet->setCellValue('G7', $metadatos['docente']);
+                $sheet->setCellValue('D7', $metadatos['docente']);
             }
             if (! empty($metadatos['responsables'])) {
-                $sheet->setCellValue('G9', $metadatos['responsables']);
+                $sheet->setCellValue('D9', $metadatos['responsables']);
             }
             $sheet->setCellValue('J7', $metadatos['cargo_docente'] ?? '');
             $sheet->setCellValue('J9', $metadatos['cargo_entrega'] ?? '');
-            // Los nombres largos se ajustan dentro de la celda
-            $sheet->getStyle('G7:J9')->getAlignment()->setWrapText(true);
+            $sheet->getStyle('D7:J9')->getAlignment()->setWrapText(true);
         }
 
-        // Fecha de entrega (G11) y Sala (J11:L11)
         $sheet->setCellValue('G11', $fechaHoy);
         $sheet->setCellValue('J11', $tituloSalaUpper);
 
         $nombreHoja = preg_replace('/[\\\\\\/\\?\\*\\[\\]:]/', '', $tituloSalaUpper) ?: 'INVENTARIO';
         $sheet->setTitle(mb_substr($nombreHoja, 0, 31));
 
-        // Rellenar filas de bienes AGRUPADOS por GRUPO: una franja por grupo y numeración reiniciada.
-        // El estilo de la fila 14 de la plantilla se guarda antes de usar esa fila para la primera franja.
+        $anioActual = (int) date('Y');
+        if (preg_match('/(\d{4})$/', (string) $fechaHoy, $mFecha)) {
+            $anioActual = max($anioActual, (int) $mFecha[1]);
+        }
+
+        $bienIds = $listaBienes->map(fn ($b) => $b->bien_id ?? $b->id ?? null)->filter()->unique()->values();
+        $aniosRegistrados = $bienIds->isEmpty()
+            ? collect()
+            : DB::table('bien_codigos_inventario')
+                ->whereIn('bien_id', $bienIds)
+                ->distinct()
+                ->orderByDesc('anio')
+                ->pluck('anio');
+
+        $aniosInv = $aniosRegistrados
+            ->merge([$anioActual, $anioActual - 1, $anioActual - 2])
+            ->unique()
+            ->sortDesc()
+            ->take(3)
+            ->values()
+            ->all();
+
+        $mapaCodigos = [];
+        if ($bienIds->isNotEmpty()) {
+            $registrosCod = DB::table('bien_codigos_inventario')
+                ->whereIn('bien_id', $bienIds)
+                ->whereIn('anio', $aniosInv)
+                ->get();
+
+            foreach ($registrosCod as $regCod) {
+                $mapaCodigos[(int) $regCod->bien_id][(int) $regCod->anio] = $regCod->codigo_inventario;
+            }
+        }
+
+        $sheet->setCellValue('B13', 'INV ' . $aniosInv[0]);
+        $sheet->setCellValue('C13', 'INV ' . $aniosInv[1]);
+        $sheet->setCellValue('D13', 'INV ' . $aniosInv[2]);
+        $sheet->setCellValue('E13', 'CODIGO PATRIMONIAL');
+
         $estiloFilaBase = $sheet->getStyle('A14:L14')->exportArray();
         $filaActual     = 14;
 
@@ -571,7 +618,6 @@ class BienExcelService
             $grupos = $listaBienes->groupBy(fn ($b) => (string) ($b->grupo_nombre ?: 'SIN GRUPO'));
 
             foreach ($grupos as $nombreGrupo => $items) {
-                // Franja del grupo
                 $sheet->mergeCells("A{$filaActual}:L{$filaActual}");
                 $sheet->setCellValue("A{$filaActual}", 'GRUPO: ' . mb_strtoupper((string) $nombreGrupo, 'UTF-8') . '  (' . $items->count() . ')');
                 $sheet->getStyle("A{$filaActual}:L{$filaActual}")->applyFromArray([
@@ -590,6 +636,17 @@ class BienExcelService
                     $desc  = (string) ($b->descripcion ?? '');
                     $otras = (string) ($b->otras_especificaciones ?? '');
                     $cbi   = (string) ($b->cbi ?? '');
+                    $bId   = $b->bien_id ?? $b->id ?? null;
+
+                    $inv1 = $bId !== null
+                        ? ($mapaCodigos[(int) $bId][(int) $aniosInv[0]] ?? 'S/N')
+                        : ($b->inv_1 ?? 'S/N');
+                    $inv2 = $bId !== null
+                        ? ($mapaCodigos[(int) $bId][(int) $aniosInv[1]] ?? 'S/N')
+                        : ($b->inv_2 ?? 'S/N');
+                    $inv3 = $bId !== null
+                        ? ($mapaCodigos[(int) $bId][(int) $aniosInv[2]] ?? 'S/N')
+                        : ($b->inv_3 ?? 'S/N');
 
                     $lineas = max(
                         1,
@@ -599,10 +656,10 @@ class BienExcelService
                     $sheet->getRowDimension($filaActual)->setRowHeight(max(20, $lineas * 15));
 
                     $sheet->setCellValue("A{$filaActual}", $item++);
-                    $sheet->setCellValue("B{$filaActual}", 'S/N');
-                    $sheet->setCellValue("C{$filaActual}", 'S/N');
-                    $sheet->setCellValue("D{$filaActual}", 'S/N');
-                    $sheet->setCellValue("E{$filaActual}", 'S/N');
+                    $sheet->setCellValueExplicit("B{$filaActual}", (string) $inv1, DataType::TYPE_STRING);
+                    $sheet->setCellValueExplicit("C{$filaActual}", (string) $inv2, DataType::TYPE_STRING);
+                    $sheet->setCellValueExplicit("D{$filaActual}", (string) $inv3, DataType::TYPE_STRING);
+                    $sheet->setCellValueExplicit("E{$filaActual}", (string) ($b->codigo_patrimonial ?? 'S/N'), DataType::TYPE_STRING);
 
                     if (ctype_digit($cbi) && ! str_starts_with($cbi, '0')) {
                         $sheet->setCellValueExplicit("F{$filaActual}", (int) $cbi, DataType::TYPE_NUMERIC);
@@ -624,7 +681,6 @@ class BienExcelService
             $sheet->getStyle("A14:L{$ultimaFilaDatos}")->getAlignment()->setWrapText(true);
         }
 
-        // Pie: Leyenda de estados, Nota legal y bloque de 3 firmas
         $filaLeyenda = $filaActual + 1;
         $sheet->mergeCells("F{$filaLeyenda}:L{$filaLeyenda}");
         $sheet->setCellValue("F{$filaLeyenda}", 'SIN MARCA=S/M, SIN NUMERO= S/N, SIN SERIE =S/SERIE');
@@ -654,14 +710,12 @@ class BienExcelService
             ]);
         }
 
-        // Solo la plantilla oficial lleva firmas; el diseño de cada institución no.
         $firmas = $formato === null ? $this->firmasPlantillaOficial() : [];
 
         $filaFirmasLaterales = $filaNota + 5;
         $filaFirmaCentral    = $filaFirmasLaterales + 3;
         $total               = count($firmas);
 
-        // 3 firmas: izquierda / centro / derecha. 2: izquierda y derecha. 1: centro.
         $posiciones = $total === 0 ? [] : match (true) {
             $total >= 3 => [['B', 'F', $filaFirmasLaterales], ['G', 'I', $filaFirmaCentral], ['J', 'L', $filaFirmasLaterales]],
             $total === 2 => [['B', 'F', $filaFirmasLaterales], ['J', 'L', $filaFirmasLaterales]],
@@ -694,10 +748,6 @@ class BienExcelService
         ]);
     }
 
-    /**
-     * Genera una única imagen PNG con el marco redondeado, el escudo del I.E.S.T.P. Julio César Tello
-     * y el texto institucional centrado dentro del marco, evitando que se superpongan o desalineen.
-     */
     private function construirTarjetaInstituto($sheet, ?array $formato = null): bool
     {
         if (! function_exists('imagecreatetruecolor')) {
@@ -716,7 +766,6 @@ class BienExcelService
             $coord  = $drawing->getCoordinates();
 
             if ($nombre === '13 Imagen' || $coord === 'G2') {
-                // Con diseño de institución se usa SU logo; sin él, no se muestra ninguno (nunca el de otra institución).
                 if ($formato === null) {
                     $data = @file_get_contents($drawing->getPath());
                     if ($data !== false) {
@@ -729,7 +778,7 @@ class BienExcelService
             } elseif ($nombre === '7 Imagen' || $coord === 'F1') {
                 $indicesQuitar[] = $idx;
             } elseif ($formato !== null && empty($formato['logo_drelm']) && ($nombre === '3 Imagen' || $coord === 'B2')) {
-                $indicesQuitar[] = $idx; // logo DRELM/MINEDU solo si la institución lo activó
+                $indicesQuitar[] = $idx;
             }
         }
 
@@ -752,11 +801,9 @@ class BienExcelService
         $blanco     = imagecolorallocate($img, 255, 255, 255);
         $negro      = imagecolorallocate($img, 0, 0, 0);
 
-        // Marco exterior redondeado (#262626) y relleno blanco interior
         $this->dibujarRectanguloRedondeado($img, 0, 0, $w - 1, $h - 1, 28, $bordeColor);
         $this->dibujarRectanguloRedondeado($img, 4, 4, $w - 5, $h - 5, 24, $blanco);
 
-        // Pegar escudo J.C. Tello a la izquierda dentro del recuadro
         if ($logoBin !== null) {
             $logoSrc = @imagecreatefromstring($logoBin);
             if ($logoSrc) {
@@ -777,7 +824,6 @@ class BienExcelService
             }
         }
 
-        // Buscar fuente TrueType en Windows o Linux para escribir el nombre dentro de la tarjeta
         $fuentesPosibles = [
             'C:\\Windows\\Fonts\\timesbd.ttf',
             'C:\\Windows\\Fonts\\arialbd.ttf',
@@ -859,10 +905,6 @@ class BienExcelService
         ];
     }
 
-    /**
-     * Diseño propio del SUPERUSUARIO (vista global): reporte general de SISIN, sin cabecera ni firmas
-     * de ninguna institución, con las columnas Institución y Programa para poder comparar entre ellas.
-     */
     private function generarFormatoSuperusuario($listaBienes, string $nombreArchivo): StreamedResponse
     {
         $spreadsheet = new Spreadsheet();
@@ -882,7 +924,6 @@ class BienExcelService
             $sheet->getColumnDimension($col)->setWidth($ancho);
         }
 
-        // Título
         $sheet->mergeCells('A1:M1');
         $sheet->setCellValue('A1', 'SISIN - INVENTARIO GENERAL DE BIENES');
         $sheet->getStyle('A1:M1')->applyFromArray([
@@ -892,7 +933,6 @@ class BienExcelService
         ]);
         $sheet->getRowDimension(1)->setRowHeight(34);
 
-        // Datos del reporte
         $instituciones = $listaBienes->pluck('institucion_nombre')->filter()->unique()->count();
         $resumen = [
             3 => ['Reporte emitido por', 'SUPERUSUARIO'],
@@ -915,7 +955,6 @@ class BienExcelService
             $sheet->getStyle("D{$fila}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
         }
 
-        // Encabezados de la tabla
         $filaHead = 8;
         foreach ($columnas as $col => [$texto]) {
             $sheet->setCellValue("{$col}{$filaHead}", $texto);
@@ -928,7 +967,6 @@ class BienExcelService
         ]);
         $sheet->getRowDimension(8)->setRowHeight(28);
 
-        // Filas agrupadas por institución + GRUPO (franja por grupo, numeración reiniciada)
         $franjas  = [];
         $gruposSu = $listaBienes->groupBy(fn ($b) => ($b->institucion_nombre ?? '') . '||' . ($b->grupo_nombre ?: 'SIN GRUPO'));
         $fila     = $filaHead + 1;
@@ -985,7 +1023,6 @@ class BienExcelService
             $sheet->setCellValue("A" . ($filaHead + 1), 'No existen bienes registrados para el filtro seleccionado.');
         }
 
-        // Resumen por institución al pie
         $filaPie = $ultima + 2;
         $sheet->setCellValue("B{$filaPie}", 'RESUMEN POR INSTITUCIÓN');
         $sheet->getStyle("B{$filaPie}:C{$filaPie}")->applyFromArray([
@@ -1016,12 +1053,6 @@ class BienExcelService
         ]);
     }
 
-    /**
-     * Construye desde cero el formato oficial de inventario (mismas posiciones que la plantilla):
-     * cabecera institucional (filas 1-5), datos del responsable (filas 7-11),
-     * encabezados de tabla en la fila 13 y datos desde la fila 14.
-     * Es el formato que reconoce la importación (etiqueta "Docente responsable", "Sala" y 12 columnas).
-     */
     private function crearFormatoBase(): Spreadsheet
     {
         $spreadsheet = new Spreadsheet();
@@ -1047,7 +1078,6 @@ class BienExcelService
             'borders'   => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '808080']]],
         ];
 
-        // Fila 7: docente responsable / cargo
         $sheet->mergeCells('A7:C7');
         $sheet->setCellValue('A7', 'Docente responsable');
         $sheet->mergeCells('D7:G7');
@@ -1056,7 +1086,6 @@ class BienExcelService
         $sheet->mergeCells('J7:L7');
         $sheet->setCellValue('J7', 'Coordinador del Area Académica Computación e Informática');
 
-        // Fila 9: responsable de entrega / cargo
         $sheet->mergeCells('A9:C9');
         $sheet->setCellValue('A9', 'Responsable de entrega');
         $sheet->mergeCells('D9:G9');
@@ -1065,7 +1094,6 @@ class BienExcelService
         $sheet->mergeCells('J9:L9');
         $sheet->setCellValue('J9', 'Asistente del area de Computación e Informática - T1 - T2');
 
-        // Fila 11: fecha de entrega (G11) / sala (J11:L11)
         $sheet->mergeCells('A11:F11');
         $sheet->setCellValue('A11', 'Fecha de entrega');
         $sheet->setCellValue('I11', 'Sala');
@@ -1081,12 +1109,12 @@ class BienExcelService
             $sheet->getRowDimension($f)->setRowHeight(24);
         }
 
-        // Fila 13: encabezados oficiales (12 columnas)
+        $anioActual  = (int) date('Y');
         $encabezados = [
             'A' => ['N°', 'D9D9D9'],
-            'B' => ['INV 2025', 'D9D9D9'],
-            'C' => ['INV 2024', 'D9D9D9'],
-            'D' => ['INV 2023', 'D9D9D9'],
+            'B' => ['INV ' . $anioActual, 'D9D9D9'],
+            'C' => ['INV ' . ($anioActual - 1), 'D9D9D9'],
+            'D' => ['INV ' . ($anioActual - 2), 'D9D9D9'],
             'E' => ['CODIGO PATRIMONIAL', 'D9D9D9'],
             'F' => ['CBI', 'F8CBAD'],
             'G' => ['DESCRIPCIÓN DEL BIEN', 'FFF2CC'],
@@ -1107,7 +1135,6 @@ class BienExcelService
         ]);
         $sheet->getRowDimension(13)->setRowHeight(32);
 
-        // Fila 14: estilo base que se clona para cada bien
         $sheet->getStyle('A14:L14')->applyFromArray([
             'font'      => ['name' => 'Times New Roman', 'size' => 10],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
@@ -1120,7 +1147,6 @@ class BienExcelService
         return $spreadsheet;
     }
 
-    /** Lee xlsx, xls, ods o csv, todas las hojas. */
     private function leerArchivo(UploadedFile $archivo): array
     {
         try {
@@ -1137,21 +1163,209 @@ class BienExcelService
             ]);
         }
 
-        $lector    = new LectorExcelFlexible();
         $registros = [];
 
         foreach ($libro->getWorksheetIterator() as $hoja) {
-            // Las hojas ocultas (inventarios antiguos, listas auxiliares) no se importan
             if ($hoja->getSheetState() !== \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet::SHEETSTATE_VISIBLE) {
                 continue;
             }
 
-            // Valores con formato, para no perder ceros a la izquierda
             $filas = $hoja->toArray('', true, true, false);
-            array_push($registros, ...($lector->leer($filas, trim($hoja->getTitle())) ?? []));
+            array_push($registros, ...$this->parsearFilasHoja($filas, trim($hoja->getTitle())));
         }
 
         return $registros;
+    }
+
+    private function parsearFilasHoja(array $filas, string $nombreHoja): array
+    {
+        $salaHoja      = $this->detectarSalaHoja($filas);
+        $mapa          = [];
+        $aniosCols     = [];
+        $grupoActual   = null;
+        $resultado     = [];
+
+        foreach ($filas as $idx => $fila) {
+            $numFila     = $idx + 1;
+            $normalizada = array_map(fn ($v) => $this->normalizarTexto((string) $v), $fila);
+
+            if ($this->esFilaEncabezado($normalizada)) {
+                [$mapa, $aniosCols] = $this->mapearEncabezados($normalizada);
+                continue;
+            }
+
+            if (empty($mapa)) {
+                continue;
+            }
+
+            $descRaw = isset($mapa['descripcion']) ? trim((string) ($fila[$mapa['descripcion']] ?? '')) : '';
+            $cbiRaw  = isset($mapa['cbi']) ? trim((string) ($fila[$mapa['cbi']] ?? '')) : '';
+            $nroRaw  = isset($mapa['nro']) ? trim((string) ($fila[$mapa['nro']] ?? '')) : '';
+            $patRaw  = isset($mapa['patrimonial']) ? trim((string) ($fila[$mapa['patrimonial']] ?? '')) : '';
+            $marca   = isset($mapa['marca']) ? trim((string) ($fila[$mapa['marca']] ?? '')) : '';
+            $modelo  = isset($mapa['modelo']) ? trim((string) ($fila[$mapa['modelo']] ?? '')) : '';
+            $serie   = isset($mapa['serie']) ? trim((string) ($fila[$mapa['serie']] ?? '')) : '';
+            $estado  = isset($mapa['estado']) ? trim((string) ($fila[$mapa['estado']] ?? '')) : '';
+            $otras   = isset($mapa['otras']) ? trim((string) ($fila[$mapa['otras']] ?? '')) : '';
+
+            $noVacias = array_values(array_filter(array_map(fn ($v) => trim((string) $v), $fila), fn ($v) => $v !== ''));
+            if (empty($noVacias)) {
+                continue;
+            }
+
+            if (count($noVacias) === 1 && $cbiRaw === '' && $marca === '' && $modelo === '' && $estado === '') {
+                $posibleGrupo = mb_strtoupper($noVacias[0], 'UTF-8');
+                if (! preg_match('/^(TOTAL|RESUMEN|\d+\s+CARPETAS|NOTA\b|SIN\s+MARCA)/u', $posibleGrupo)) {
+                    $grupoActual = mb_substr($posibleGrupo, 0, 60);
+                }
+                continue;
+            }
+
+            if ($descRaw === '') {
+                continue;
+            }
+
+            $descUpper = mb_strtoupper($descRaw, 'UTF-8');
+            if (in_array($descUpper, ['TOTAL', 'RESUMEN', 'DESCRIPCION DEL BIEN', 'DESCRIPCIÓN DEL BIEN'], true)) {
+                continue;
+            }
+
+            if ($nroRaw === '' && $cbiRaw === '' && $marca === '' && $modelo === '' && $estado === '' && $patRaw === '') {
+                $grupoActual = mb_substr($descUpper, 0, 60);
+                continue;
+            }
+
+            $codigosInv = [];
+            foreach ($aniosCols as $colIdx => $anio) {
+                $valAnio = trim((string) ($fila[$colIdx] ?? ''));
+                if (! $this->esValorVacio($valAnio)) {
+                    $codigosInv[$anio] = $valAnio;
+                }
+            }
+
+            $resultado[] = [
+                'hoja'               => $nombreHoja,
+                'fila'               => $numFila,
+                'sala'               => $salaHoja,
+                'grupo'              => $grupoActual,
+                'tipo'               => null,
+                'cbi'                => $cbiRaw,
+                'codigo_patrimonial' => $patRaw,
+                'codigos_inv'        => $codigosInv,
+                'inventario'         => reset($codigosInv) ?: '',
+                'descripcion'        => $descRaw,
+                'marca'              => isset($mapa['marca']) ? $marca : null,
+                'modelo'             => isset($mapa['modelo']) ? $modelo : null,
+                'serie'              => isset($mapa['serie']) ? $serie : null,
+                'estado'             => $estado,
+                'otras'              => isset($mapa['otras']) ? $otras : null,
+            ];
+        }
+
+        return $resultado;
+    }
+
+    private function detectarSalaHoja(array $filas): string
+    {
+        foreach (array_slice($filas, 0, 15) as $fila) {
+            foreach ($fila as $c => $valor) {
+                $texto = trim((string) $valor);
+                if ($texto === '') {
+                    continue;
+                }
+                $norm = $this->normalizarTexto($texto);
+                if ($norm === 'SALA' || str_starts_with($norm, 'SALA:')) {
+                    $despuesDosPuntos = trim((string) preg_replace('/^sala\s*:\s*/i', '', $texto));
+                    if ($despuesDosPuntos !== '' && $this->normalizarTexto($despuesDosPuntos) !== 'SALA') {
+                        return $despuesDosPuntos;
+                    }
+                    for ($k = $c + 1; $k < count($fila); $k++) {
+                        $siguiente = trim((string) ($fila[$k] ?? ''));
+                        if ($siguiente !== '') {
+                            return $siguiente;
+                        }
+                    }
+                }
+                if (preg_match('/^(MODULO|LABORATORIO|OFICINA|AULA|TALLER)\s+/i', $norm)) {
+                    return $texto;
+                }
+            }
+        }
+
+        return '';
+    }
+
+    private function esFilaEncabezado(array $normalizada): bool
+    {
+        $tieneDescripcion = false;
+        $otrosCampos      = 0;
+
+        foreach ($normalizada as $celda) {
+            if (str_contains($celda, 'DESCRIPCION')) {
+                $tieneDescripcion = true;
+            } elseif (
+                $celda === 'CBI'
+                || str_contains($celda, 'MARCA')
+                || str_contains($celda, 'MODELO')
+                || str_contains($celda, 'ESTADO')
+                || str_contains($celda, 'PATRIMONIAL')
+                || str_contains($celda, 'PATRI')
+            ) {
+                $otrosCampos++;
+            }
+        }
+
+        return $tieneDescripcion && $otrosCampos >= 2;
+    }
+
+    private function mapearEncabezados(array $normalizada): array
+    {
+        $mapa      = [];
+        $aniosCols = [];
+
+        foreach ($normalizada as $col => $celda) {
+            if ($celda === '') {
+                continue;
+            }
+            if (in_array($celda, ['N', 'N°', 'NO', 'NUM', 'ITEM'], true)) {
+                $mapa['nro'] = $col;
+            } elseif (preg_match('/^(?:INV\.?\s*)?(20\d{2})$/', $celda, $m)) {
+                $aniosCols[$col] = (int) $m[1];
+            } elseif (str_contains($celda, 'PATRIMONIAL') || str_contains($celda, 'PATRI') || str_contains($celda, 'SBN')) {
+                $mapa['patrimonial'] = $col;
+            } elseif ($celda === 'CBI') {
+                $mapa['cbi'] = $col;
+            } elseif (str_contains($celda, 'DESCRIPCION')) {
+                $mapa['descripcion'] = $col;
+            } elseif (str_contains($celda, 'MARCA')) {
+                $mapa['marca'] = $col;
+            } elseif (str_contains($celda, 'MODELO')) {
+                $mapa['modelo'] = $col;
+            } elseif (str_contains($celda, 'SERIE') || str_contains($celda, 'MEDIDA')) {
+                $mapa['serie'] = $col;
+            } elseif ($celda === 'ESTADO' || $celda === 'EST') {
+                $mapa['estado'] = $col;
+            } elseif (str_contains($celda, 'OTRAS') || str_contains($celda, 'ESPECIFICACION') || $celda === 'COLOR') {
+                $mapa['otras'] = $col;
+            }
+        }
+
+        return [$mapa, $aniosCols];
+    }
+
+    private function normalizarTexto(string $texto): string
+    {
+        $texto = mb_strtoupper(trim($texto), 'UTF-8');
+        $texto = str_replace(['Á', 'É', 'Í', 'Ó', 'Ú', 'Ü'], ['A', 'E', 'I', 'O', 'U', 'U'], $texto);
+
+        return preg_replace('/\s+/', ' ', $texto) ?? '';
+    }
+
+    private function esValorVacio(mixed $valor): bool
+    {
+        $v = mb_strtoupper(trim((string) $valor), 'UTF-8');
+
+        return $v === '' || in_array($v, ['S/N', 'S/C', 'S/E', 'S/M', '-', 'N/A', 'NULL', '0449...'], true);
     }
 
     private function resolverEstado(mixed $valorCelda, ?int $defaultId): ?int
@@ -1180,7 +1394,7 @@ class BienExcelService
     {
         $nombre = mb_substr(mb_strtoupper(trim($nombreRaw), 'UTF-8'), 0, 60);
 
-        if ($nombre === '' || in_array($nombre, ['S/M', 'S/MARCA', 'S/MODELO', 'S/N', '-'], true)) {
+        if ($nombre === '' || in_array($nombre, ['S/M', 'S/MARCA', 'S/MODELO', 'S/N', 'S/C', '-'], true)) {
             return null;
         }
 

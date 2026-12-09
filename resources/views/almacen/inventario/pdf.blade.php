@@ -1,5 +1,4 @@
 @php
-    // Diseño oficial de la institución (encabezado, logos, tabla de colores). Es el mismo formato del Excel de la toma de inventario.
     $mime = fn (?string $bin) => $bin === null ? '' : 'data:' . (str_starts_with($bin, 'GIF') ? 'image/gif' : (str_starts_with($bin, "\x89PNG") ? 'image/png' : 'image/jpeg')) . ';base64,' . base64_encode($bin);
     $logoDrelmBase64 = $mime($formato['logo_drelm'] ?? null);
     $logoJctBase64   = $mime($formato['logo'] ?? null);
@@ -90,9 +89,9 @@
         <thead>
             <tr>
                 <th class="th-gris col-nro">Nº</th>
-                <th class="th-gris col-inv">INV 2025</th>
-                <th class="th-gris col-inv">INV 2024</th>
-                <th class="th-gris col-inv">INV 2023</th>
+                <th class="th-gris col-inv">INV {{ $aniosInv[0] ?? (date('Y') - 1) }}</th>
+                <th class="th-gris col-inv">INV {{ $aniosInv[1] ?? (date('Y') - 2) }}</th>
+                <th class="th-gris col-inv">INV {{ $aniosInv[2] ?? (date('Y') - 3) }}</th>
                 <th class="th-gris col-pat">CODIGO PATRIMONIAL</th>
                 <th class="th-naranja col-cbi">CBI</th>
                 <th class="th-crema col-desc">DESCRIPCIÓN DEL BIEN</th>
@@ -111,12 +110,13 @@
                     </td>
                 </tr>
                 @foreach ($items as $idx => $d)
+                    @php $hist = $mapaHistorico[$d->bien_id] ?? []; @endphp
                     <tr>
                         <td class="tc">{{ $idx + 1 }}</td>
-                        <td class="tc">S/N</td>
-                        <td class="tc">S/N</td>
-                        <td class="tc">S/N</td>
-                        <td class="tc">S/N</td>
+                        <td class="tc">{{ $hist[$aniosInv[0]] ?? 'S/N' }}</td>
+                        <td class="tc">{{ $hist[$aniosInv[1]] ?? 'S/N' }}</td>
+                        <td class="tc">{{ $hist[$aniosInv[2]] ?? 'S/N' }}</td>
+                        <td class="tc">{{ $mapaPatrimonial[$d->bien_id] ?? 'S/N' }}</td>
                         <td class="tc">{{ $d->cbi }}</td>
                         <td class="tl">{{ $d->descripcion }}</td>
                         <td class="tc">{{ $d->nombre_marca ?: 'S/M' }}</td>
@@ -137,12 +137,13 @@
                     <td colspan="12">BIENES FUERA DE SERVICIO ({{ $fueraDeServicio->count() }})</td>
                 </tr>
                 @foreach ($fueraDeServicio as $idx => $d)
+                    @php $hist = $mapaHistorico[$d->bien_id] ?? []; @endphp
                     <tr>
                         <td class="tc">{{ $idx + 1 }}</td>
-                        <td class="tc">S/N</td>
-                        <td class="tc">S/N</td>
-                        <td class="tc">S/N</td>
-                        <td class="tc">S/N</td>
+                        <td class="tc">{{ $hist[$aniosInv[0]] ?? 'S/N' }}</td>
+                        <td class="tc">{{ $hist[$aniosInv[1]] ?? 'S/N' }}</td>
+                        <td class="tc">{{ $hist[$aniosInv[2]] ?? 'S/N' }}</td>
+                        <td class="tc">{{ $mapaPatrimonial[$d->bien_id] ?? 'S/N' }}</td>
                         <td class="tc">{{ $d->cbi }}</td>
                         <td class="tl">{{ $d->descripcion }}</td>
                         <td class="tc">{{ $d->nombre_marca ?: 'S/M' }}</td>

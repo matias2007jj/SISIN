@@ -7,8 +7,8 @@ use App\Models\Institucion;
 use App\Models\ProgramaEstudio;
 use App\Models\Sala;
 use App\Models\Usuario;
-use App\Support\AsistentesTurno;
 use App\Services\BienExcelService;
+use App\Support\AsistentesTurno;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +20,6 @@ class BienController extends Controller
 
     public function index()
     {
-        /** @var Usuario $user */
         $user           = Auth::user();
         $institucionId  = $user->institucionActiva()?->id;
         $verInstitucion = $user->veTodaLaInstitucion();
@@ -30,6 +29,7 @@ class BienController extends Controller
             ->select(
                 'b.id',
                 'b.cbi',
+                'b.codigo_patrimonial',
                 'b.descripcion',
                 'b.serie_medida',
                 'b.otras_especificaciones',
@@ -55,6 +55,11 @@ class BienController extends Controller
             )
             ->orderByDesc('b.id')
             ->get();
+
+        $codigosHistoricos = DB::table('bien_codigos_inventario')
+            ->orderByDesc('anio')
+            ->get(['bien_id', 'anio', 'codigo_inventario'])
+            ->groupBy('bien_id');
 
         $salas   = $this->catalogoPermitido('salas', $idsPermitidos);
         $grupos  = $this->catalogoPermitido('grupos', $idsPermitidos);
@@ -87,7 +92,7 @@ class BienController extends Controller
         $puedeInactivar = $user->puede('bienes.inactivar');
 
         return view('almacen.bien.index', compact(
-            'bienes', 'salas', 'grupos', 'tipos', 'marcas', 'modelos', 'estados',
+            'bienes', 'codigosHistoricos', 'salas', 'grupos', 'tipos', 'marcas', 'modelos', 'estados',
             'programasFiltro', 'salasFiltro',
             'verInstitucion', 'puedeRegistrar', 'puedeInactivar'
         ));
@@ -95,7 +100,6 @@ class BienController extends Controller
 
     public function store(Request $request)
     {
-        /** @var Usuario $user */
         $user          = Auth::user();
         $idsPermitidos = $user->idsProgramasPermitidos();
 
@@ -132,17 +136,15 @@ class BienController extends Controller
             Auth::id(),
         ]);
 
-        $this->guardarPrestamo(
-            DB::table('bienes')->where('cbi', $data['cbi'])->whereNull('deleted_at')->value('id'),
-            $request
-        );
+        $bienId = DB::table('bienes')->where('cbi', $data['cbi'])->whereNull('deleted_at')->value('id');
+        $this->guardarPrestamo($bienId, $request);
+        $this->guardarCodigosExtra($bienId, $request);
 
         return redirect()->route('bienes.index')->with('success', 'Bien registrado correctamente.');
     }
 
     public function update(Request $request, $id)
     {
-        /** @var Usuario $user */
         $user          = Auth::user();
         $bien          = $this->bienPermitido((int) $id);
         $salaNueva     = Sala::find($request->input('sala_id'));
@@ -183,6 +185,7 @@ class BienController extends Controller
         ]);
 
         $this->guardarPrestamo($bien->id, $request);
+        $this->guardarCodigosExtra($bien->id, $request);
 
         return redirect()->route('bienes.index')->with('success', 'Bien actualizado correctamente.');
     }
@@ -205,8 +208,6 @@ class BienController extends Controller
         $institucion = $this->institucionParaExportar();
         $metadatos   = ['programa' => $nombrePrograma] + $this->responsables($bienes);
 
-        // Superusuario en vista global: conserva su formato general.
-        // Con institución: reporte de Bienes (diseño propio, distinto al de la toma de inventario).
         return $institucion === null
             ? $excelService->exportar($bienes, $metadatos, null)
             : $excelService->exportarReporte($bienes, $metadatos, $institucion);
@@ -238,7 +239,6 @@ class BienController extends Controller
 
     public function importarExcel(Request $request, BienExcelService $excelService)
     {
-        /** @var Usuario $user */
         $user          = Auth::user();
         $idsPermitidos = $user->idsProgramasPermitidos();
 
@@ -285,7 +285,6 @@ class BienController extends Controller
         return $excelService->descargarPlantilla();
     }
 
-    /** Coordinador y asistentes T1/T2, solo si lo exportado es de un único programa. */
     private function responsables($bienes): array
     {
         $ids = $bienes->pluck('programa_estudio_id')->filter()->unique();
@@ -300,7 +299,6 @@ class BienController extends Controller
             'T2' => $programa?->asistenteT2?->nombre_completo,
         ];
 
-        // Sin turnos definidos: salen los asistentes asignados al programa
         $sinTurno = [];
         if ($programa && collect($porTurno)->filter()->isEmpty()) {
             $sinTurno = $programa->asignaciones()
@@ -322,7 +320,6 @@ class BienController extends Controller
 
     private function institucionParaExportar(): ?Institucion
     {
-        /** @var Usuario $user */
         $user = Auth::user();
 
         return $user->institucionActiva();
@@ -347,7 +344,6 @@ class BienController extends Controller
 
     private function consultaExportacion(Request $request): array
     {
-        /** @var Usuario $user */
         $user          = Auth::user();
         $institucionId = $user->institucionActiva()?->id;
         $idsPermitidos = $user->idsProgramasPermitidos();
@@ -429,6 +425,44 @@ class BienController extends Controller
         ]);
     }
 
+    private function guardarCodigosExtra($bienId, Request $request): void
+    {
+        if (! $bienId) {
+            return;
+        }
+
+        $patrimonial = mb_strtoupper(trim((string) $request->input('codigo_patrimonial')), 'UTF-8');
+        DB::table('bienes')->where('id', $bienId)->update([
+            'codigo_patrimonial' => $patrimonial !== '' ? mb_substr($patrimonial, 0, 30) : null,
+        ]);
+
+        DB::table('bien_codigos_inventario')->where('bien_id', $bienId)->delete();
+
+        $filas = $request->input('codigos_inv', []);
+        if (! is_array($filas)) {
+            return;
+        }
+
+        $insertar = [];
+        foreach ($filas as $fila) {
+            $anio   = (int) ($fila['anio'] ?? 0);
+            $codigo = mb_strtoupper(trim((string) ($fila['codigo'] ?? '')), 'UTF-8');
+            if ($anio >= 2000 && $anio <= 2099 && $codigo !== '') {
+                $insertar[$anio] = [
+                    'bien_id'           => $bienId,
+                    'anio'              => $anio,
+                    'codigo_inventario' => mb_substr($codigo, 0, 30),
+                    'created_at'        => now(),
+                    'updated_at'        => now(),
+                ];
+            }
+        }
+
+        if (! empty($insertar)) {
+            DB::table('bien_codigos_inventario')->insert(array_values($insertar));
+        }
+    }
+
     private function reglas(array $idsPermitidos, ?int $ignorarId = null): array
     {
         $enCatalogo = fn (string $tabla) => Rule::exists($tabla, 'id')
@@ -439,6 +473,10 @@ class BienController extends Controller
             'sala_id'                => ['required', 'integer', $enCatalogo('salas')],
             'grupo_id'               => ['required', 'integer', $enCatalogo('grupos')],
             'cbi'                    => ['required', 'string', 'max:10', Rule::unique('bienes', 'cbi')->ignore($ignorarId)->whereNull('deleted_at')],
+            'codigo_patrimonial'     => ['nullable', 'string', 'max:30'],
+            'codigos_inv'            => ['nullable', 'array'],
+            'codigos_inv.*.anio'     => ['required_with:codigos_inv.*.codigo', 'nullable', 'digits:4'],
+            'codigos_inv.*.codigo'   => ['nullable', 'string', 'max:30'],
             'tipo_id'                => ['required', 'integer', $enCatalogo('tipos')],
             'descripcion'            => ['required', 'string', 'max:100'],
             'marca_id'               => ['nullable', 'integer', $enCatalogo('marcas')],

@@ -38,7 +38,6 @@
     cursor: default;
 }
 
-/* Reporte de inventario */
 .reporte-inv {
     background: rgba(255, 255, 255, 0.02);
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -47,9 +46,9 @@
 }
 .reporte-cab {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 0.4rem 2rem;
-    margin-bottom: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
     font-size: 0.88rem;
 }
 .reporte-cab strong {
@@ -59,87 +58,6 @@
 }
 .reporte-cab span {
     color: #cbd5e1;
-}
-.reporte-seccion {
-    background: rgba(16, 185, 129, 0.14);
-    border-left: 4px solid #10b981;
-    color: #fff;
-    font-weight: 700;
-    font-size: 0.85rem;
-    letter-spacing: 0.5px;
-    padding: 0.5rem 0.9rem;
-    margin: 1.25rem 0 0.6rem;
-    border-radius: 4px;
-}
-.reporte-seccion.fuera {
-    background: rgba(239, 68, 68, 0.12);
-    border-left-color: #ef4444;
-}
-.reporte-grupo {
-    color: #34d399;
-    font-weight: 700;
-    font-size: 0.82rem;
-    margin: 0.9rem 0 0.35rem;
-}
-.reporte-total {
-    text-align: right;
-    color: #9ca3af;
-    font-size: 0.78rem;
-    margin-top: 0.4rem;
-}
-.reporte-obs {
-    margin-top: 1.25rem;
-    color: #cbd5e1;
-    font-size: 0.88rem;
-}
-.reporte-obs strong {
-    color: #34d399;
-}
-input.js-drelm {
-    width: 90px;
-    background: #0d1117;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #fff;
-    border-radius: 6px;
-    padding: 2px 6px;
-    font-size: 0.8rem;
-}
-input.js-drelm.guardado {
-    border-color: #10b981;
-}
-input.js-drelm.error {
-    border-color: #ef4444;
-}
-.reporte-acciones {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    align-items: center;
-}
-.btn-exp-pdf,
-.btn-exp-xls {
-    border-radius: 8px;
-    padding: 0.35rem 0.9rem;
-    font-size: 0.8rem;
-    font-weight: 700;
-    text-decoration: none;
-    background: transparent;
-}
-.btn-exp-pdf {
-    color: #f87171;
-    border: 1px solid #ef4444;
-}
-.btn-exp-xls {
-    color: #34d399;
-    border: 1px solid #10b981;
-}
-
-/* ---- Cabecera en tarjetas ---- */
-.reporte-cab {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 0.75rem;
-    margin-bottom: 1.25rem;
 }
 .info-card {
     display: flex;
@@ -198,11 +116,23 @@ input.js-drelm.error {
     border-color: rgba(99, 102, 241, 0.4);
 }
 
-/* ---- Secciones y grupos ---- */
 .reporte-seccion {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    background: rgba(16, 185, 129, 0.14);
+    border-left: 4px solid #10b981;
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.85rem;
+    letter-spacing: 0.5px;
+    padding: 0.5rem 0.9rem;
+    margin: 1.25rem 0 0.6rem;
+    border-radius: 4px;
+}
+.reporte-seccion.fuera {
+    background: rgba(239, 68, 68, 0.12);
+    border-left-color: #ef4444;
 }
 .reporte-seccion-total {
     font-size: 0.72rem;
@@ -216,6 +146,10 @@ input.js-drelm.error {
     display: flex;
     align-items: center;
     gap: 0.6rem;
+    color: #34d399;
+    font-weight: 700;
+    font-size: 0.82rem;
+    margin: 0.9rem 0 0.35rem;
 }
 .chip-cant {
     background: rgba(16, 185, 129, 0.18);
@@ -225,12 +159,66 @@ input.js-drelm.error {
     font-size: 0.72rem;
     font-weight: 700;
 }
+.reporte-total {
+    text-align: right;
+    color: #9ca3af;
+    font-size: 0.78rem;
+    margin-top: 0.4rem;
+}
+.reporte-obs {
+    margin-top: 1.25rem;
+    color: #cbd5e1;
+    font-size: 0.88rem;
+}
+.reporte-obs strong {
+    color: #34d399;
+}
 
-/* ---- Tabla del detalle ---- */
+input.js-drelm {
+    width: 100%;
+    max-width: 88px;
+    background: #0d1117;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #fff;
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 0.8rem;
+}
+input.js-drelm.guardado {
+    border-color: #10b981;
+}
+input.js-drelm.error {
+    border-color: #ef4444;
+}
+
+.reporte-acciones {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.btn-exp-pdf,
+.btn-exp-xls {
+    border-radius: 8px;
+    padding: 0.35rem 0.9rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+    background: transparent;
+}
+.btn-exp-pdf {
+    color: #f87171;
+    border: 1px solid #ef4444;
+}
+.btn-exp-xls {
+    color: #34d399;
+    border: 1px solid #10b981;
+}
+
 .tabla-detalle {
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 10px;
-    overflow: hidden;
+    overflow-x: auto;
 }
 .tabla-detalle thead th {
     background: rgba(16, 185, 129, 0.12);
@@ -258,7 +246,49 @@ input.js-drelm.error {
     color: #64748b;
 }
 
-/* ---- Estado del bien ---- */
+.tabla-fija-inv {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 1050px;
+}
+.tabla-fija-inv th,
+.tabla-fija-inv td {
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+    vertical-align: middle;
+}
+.tabla-fija-inv th:nth-child(1),
+.tabla-fija-inv td:nth-child(1) { width: 55px; white-space: nowrap; }
+.tabla-fija-inv th:nth-child(2),
+.tabla-fija-inv td:nth-child(2) { width: 105px; }
+.tabla-fija-inv th:nth-child(3),
+.tabla-fija-inv td:nth-child(3) { width: 100px; white-space: nowrap; }
+.tabla-fija-inv th:nth-child(4),
+.tabla-fija-inv td:nth-child(4) { width: 140px; }
+.tabla-fija-inv th:nth-child(5),
+.tabla-fija-inv td:nth-child(5) { width: 85px; }
+.tabla-fija-inv th:nth-child(6),
+.tabla-fija-inv td:nth-child(6) { width: 145px; }
+.tabla-fija-inv th:nth-child(7),
+.tabla-fija-inv td:nth-child(7) { width: 150px; }
+.tabla-fija-inv th:nth-child(8),
+.tabla-fija-inv td:nth-child(8) { width: 90px; }
+.tabla-fija-inv th:nth-child(9),
+.tabla-fija-inv td:nth-child(9) { width: auto; }
+
+#botonesPagInventario {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+}
+#botonesPagInventario .btn {
+    white-space: nowrap;
+    padding: 0.25rem 0.55rem;
+    border-radius: 6px !important;
+    margin: 0 !important;
+}
+
 .est {
     display: inline-block;
     border-radius: 999px;
@@ -274,3 +304,106 @@ input.js-drelm.error {
 .est-bueno   { background: rgba(34, 197, 94, 0.16);  color: #86efac; border-color: rgba(34, 197, 94, 0.45); }
 .est-regular { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
 .est-malo    { background: rgba(239, 68, 68, 0.16);  color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
+
+@media (max-width: 768px) {
+    .reporte-inv {
+        padding: 0.75rem;
+    }
+    #paginacionInventario {
+        justify-content: center !important;
+    }
+    .tabla-detalle {
+        border: none;
+        overflow-x: visible;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+    .tabla-fija-inv {
+        min-width: 100% !important;
+        display: block;
+        background: transparent !important;
+    }
+    .tabla-fija-inv thead {
+        display: none;
+    }
+    .tabla-fija-inv tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        background: transparent !important;
+    }
+    .tabla-fija-inv tr {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0.35rem 0.6rem;
+        background: rgba(255, 255, 255, 0.03) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 10px;
+        padding: 0.85rem;
+    }
+    .tabla-fija-inv tbody tr > td,
+    .tabla-fija-inv tbody tr:nth-child(even) > td,
+    .tabla-fija-inv tbody tr:hover > td {
+        width: auto !important;
+        padding: 0 !important;
+        border: none !important;
+        background: transparent !important;
+        background-color: transparent !important;
+        box-shadow: none !important;
+        --bs-table-bg: transparent !important;
+        --bs-table-accent-bg: transparent !important;
+        text-align: left !important;
+    }
+    .tabla-fija-inv td:nth-child(1) {
+        display: none;
+    }
+    .tabla-fija-inv td:nth-child(3) {
+        grid-column: 1;
+        grid-row: 1;
+        font-size: 0.88rem;
+        color: #34d399;
+    }
+    .tabla-fija-inv td:nth-child(8) {
+        grid-column: 2;
+        grid-row: 1;
+        text-align: right !important;
+    }
+    .tabla-fija-inv td:nth-child(4) {
+        grid-column: 1 / -1;
+        font-weight: 700;
+        color: #fff;
+        font-size: 0.92rem;
+    }
+    .tabla-fija-inv td:nth-child(5)::before {
+        content: "Marca: ";
+        color: #94a3b8;
+    }
+    .tabla-fija-inv td:nth-child(6)::before {
+        content: "Modelo: ";
+        color: #94a3b8;
+    }
+    .tabla-fija-inv td:nth-child(7) {
+        grid-column: 1 / -1;
+        color: #cbd5e1;
+    }
+    .tabla-fija-inv td:nth-child(7)::before {
+        content: "Serie: ";
+        color: #94a3b8;
+    }
+    .tabla-fija-inv td:nth-child(9) {
+        grid-column: 1 / -1;
+        color: #94a3b8;
+        font-size: 0.78rem;
+    }
+    .tabla-fija-inv td:nth-child(2) {
+        grid-column: 1 / -1;
+        margin-top: 0.3rem;
+        padding-top: 0.45rem !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+    .tabla-fija-inv td:nth-child(2)::before {
+        content: "N° DRELM: ";
+        color: #94a3b8;
+        font-size: 0.78rem;
+    }
+}

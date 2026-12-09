@@ -84,13 +84,32 @@
 
     <div class="reporte-seccion">DETALLE DE BIENES <span class="reporte-seccion-total">{{ $totalEnServicio }} en servicio</span></div>
 
+    @if ($grupos->isNotEmpty())
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 px-1" id="barraTabsInventario">
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-primary text-nowrap" id="btnTabPC">
+                    Estaciones PC <span class="badge bg-dark ms-1" id="countPC">0</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" id="btnTabOtros">
+                    Otros Equipos <span class="badge bg-dark ms-1" id="countOtros">0</span>
+                </button>
+            </div>
+            <small class="text-muted" id="textoResumenPag"></small>
+        </div>
+    @endif
+
     @forelse ($grupos as $nombreGrupo => $items)
-        <div class="reporte-grupo">
+        @php
+            $esPC = (bool) preg_match('/^PC\s*\d+/i', trim((string) $nombreGrupo));
+            $tipoGrupo = $esPC ? 'PC' : 'OTROS';
+        @endphp
+
+        <div class="reporte-grupo js-grupo-header" data-tipo="{{ $tipoGrupo }}" data-grupo-idx="{{ $loop->index }}">
             <span>GRUPO: {{ $nombreGrupo }}</span>
             <span class="chip-cant">{{ $items->count() }}</span>
         </div>
-        <div class="table-responsive table-sisin-wrapper tabla-detalle">
-            <table class="table table-sisin align-middle mb-0">
+        <div class="table-responsive table-sisin-wrapper tabla-detalle js-grupo-tabla" data-tipo="{{ $tipoGrupo }}" data-grupo-idx="{{ $loop->index }}">
+            <table class="table table-sisin tabla-fija-inv align-middle mb-0">
                 <thead>
                     <tr>
                         <th class="col-n">N°</th><th>N° DRELM</th><th>CBI</th><th>Descripción</th><th>Marca</th><th>Modelo</th>
@@ -99,7 +118,7 @@
                 </thead>
                 <tbody>
                     @foreach ($items as $d)
-                        <tr>
+                        <tr class="fila-bien-inv" data-grupo-idx="{{ $loop->parent->index }}">
                             <td class="col-n">{{ $loop->iteration }}</td>
                             <td>
                                 @if ($puedeEditar && $inventario->estaAbierto())
@@ -124,6 +143,11 @@
     @empty
         <p class="text-center text-muted py-3">Este inventario no tiene bienes en servicio.</p>
     @endforelse
+
+    <div id="paginacionInventario" class="d-flex justify-content-end align-items-center mt-3 mb-2">
+        <div class="btn-group btn-group-sm" id="botonesPagInventario"></div>
+    </div>
+
     @if ($grupos->isNotEmpty())
         <div class="reporte-total"><strong>Total de bienes en servicio: {{ $totalEnServicio }}</strong></div>
     @endif
