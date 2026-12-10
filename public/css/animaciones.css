@@ -1,163 +1,375 @@
-/* =========================================================
-   SISIN · Animaciones y transiciones globales
-   Se carga después de menu.css / plantilla.css / login.css.
-   Todo se desactiva con "reducir movimiento" del sistema.
-   ========================================================= */
+
 :root {
-    --sx-ease: cubic-bezier(.22, 1, .36, 1);
-    --sx-fast: .18s;
-    --sx-med: .35s;
-    --sx-slow: .55s;
+    --sx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --sx-fast: 0.18s;
+    --sx-med: 0.35s;
+    --sx-slow: 0.55s;
 }
 
-/* ---------- Keyframes ---------- */
-@keyframes sx-fade-up    { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-@keyframes sx-fade-in    { from { opacity: 0; } to { opacity: 1; } }
-@keyframes sx-fade-left  { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
-@keyframes sx-slide-down { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-@keyframes sx-pop        { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
-@keyframes sx-row-in     { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes sx-spin       { to { transform: rotate(360deg); } }
-@keyframes sx-alert-out  { to { opacity: 0; transform: translateY(-8px); } }
+@keyframes sx-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@keyframes sx-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+@keyframes sx-fade-left {
+    from {
+        opacity: 0;
+        transform: translateX(-12px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@keyframes sx-slide-down {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@keyframes sx-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.94);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@keyframes sx-row-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@keyframes sx-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@keyframes sx-alert-out {
+    to {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+}
 
-/* ---------- Transición suave entre páginas (Chrome/Edge/Brave; el resto la ignora) ---------- */
-@view-transition { navigation: auto; }
-::view-transition-old(root) { animation: sx-fade-in .15s var(--sx-ease) reverse both; }
-::view-transition-new(root) { animation: sx-fade-in .25s var(--sx-ease) both; }
+@view-transition {
+    navigation: auto;
+}
+::view-transition-old(root) {
+    animation: sx-fade-in 0.15s var(--sx-ease) reverse both;
+}
+::view-transition-new(root) {
+    animation: sx-fade-in 0.25s var(--sx-ease) both;
+}
 
-/* ---------- Entrada de página ---------- */
-/* "backwards": al terminar no queda ningún transform (los modales fixed no se ven afectados) */
 .plantilla-card,
 .page-head,
 main > .summary,
 .dashboard-chart-card {
     animation: sx-fade-up var(--sx-slow) var(--sx-ease) backwards;
 }
-.page-head          { animation-delay: .03s; }
-main > .summary     { animation-delay: .10s; }
-.dashboard-chart-card { animation-delay: .20s; }
+.page-head {
+    animation-delay: 0.03s;
+}
+main > .summary {
+    animation-delay: 0.1s;
+}
+.dashboard-chart-card {
+    animation-delay: 0.2s;
+}
 
-/* Tarjetas del panel con efecto escalonado */
-.menu-card { animation: sx-fade-up var(--sx-slow) var(--sx-ease) backwards; }
-.row > *:nth-child(1) > .menu-card { animation-delay: .12s; }
-.row > *:nth-child(2) > .menu-card { animation-delay: .18s; }
-.row > *:nth-child(3) > .menu-card { animation-delay: .24s; }
-.row > *:nth-child(4) > .menu-card { animation-delay: .30s; }
-.row > *:nth-child(5) > .menu-card { animation-delay: .36s; }
-.row > *:nth-child(n+6) > .menu-card { animation-delay: .42s; }
+.menu-card {
+    animation: sx-fade-up var(--sx-slow) var(--sx-ease) backwards;
+}
+.row > *:nth-child(1) > .menu-card {
+    animation-delay: 0.12s;
+}
+.row > *:nth-child(2) > .menu-card {
+    animation-delay: 0.18s;
+}
+.row > *:nth-child(3) > .menu-card {
+    animation-delay: 0.24s;
+}
+.row > *:nth-child(4) > .menu-card {
+    animation-delay: 0.3s;
+}
+.row > *:nth-child(5) > .menu-card {
+    animation-delay: 0.36s;
+}
+.row > *:nth-child(n + 6) > .menu-card {
+    animation-delay: 0.42s;
+}
 
-.menu-card { transition: transform var(--sx-med) var(--sx-ease), border-color var(--sx-med) ease, box-shadow var(--sx-med) ease; }
-.menu-card:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0, 0, 0, .35); }
-.menu-card .module-icon { transition: transform var(--sx-med) var(--sx-ease); }
-.menu-card:hover .module-icon { transform: scale(1.1) rotate(-4deg); }
+.menu-card {
+    transition:
+        transform var(--sx-med) var(--sx-ease),
+        border-color var(--sx-med) ease,
+        box-shadow var(--sx-med) ease;
+}
+.menu-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+}
+.menu-card .module-icon {
+    transition: transform var(--sx-med) var(--sx-ease);
+}
+.menu-card:hover .module-icon {
+    transform: scale(1.1) rotate(-4deg);
+}
 
-/* ---------- Menú lateral ---------- */
-.sidebar-sisin { transition: transform var(--sx-med) var(--sx-ease); }
-.sidebar-menu > * { animation: sx-fade-left .45s var(--sx-ease) backwards; }
-.sidebar-menu > *:nth-child(1) { animation-delay: .05s; }
-.sidebar-menu > *:nth-child(2) { animation-delay: .10s; }
-.sidebar-menu > *:nth-child(3) { animation-delay: .15s; }
-.sidebar-menu > *:nth-child(4) { animation-delay: .20s; }
-.sidebar-menu > *:nth-child(5) { animation-delay: .25s; }
-.sidebar-menu > *:nth-child(6) { animation-delay: .30s; }
-.sidebar-menu > *:nth-child(n+7) { animation-delay: .35s; }
+/*  Menú lateral */
+.sidebar-sisin {
+    transition: transform var(--sx-med) var(--sx-ease);
+}
+.sidebar-menu > * {
+    animation: sx-fade-left 0.45s var(--sx-ease) backwards;
+}
+.sidebar-menu > *:nth-child(1) {
+    animation-delay: 0.05s;
+}
+.sidebar-menu > *:nth-child(2) {
+    animation-delay: 0.1s;
+}
+.sidebar-menu > *:nth-child(3) {
+    animation-delay: 0.15s;
+}
+.sidebar-menu > *:nth-child(4) {
+    animation-delay: 0.2s;
+}
+.sidebar-menu > *:nth-child(5) {
+    animation-delay: 0.25s;
+}
+.sidebar-menu > *:nth-child(6) {
+    animation-delay: 0.3s;
+}
+.sidebar-menu > *:nth-child(n + 7) {
+    animation-delay: 0.35s;
+}
 
 .sidebar-sisin .nav-link,
-.submenu-link { transition: background-color var(--sx-fast) ease, color var(--sx-fast) ease, transform var(--sx-fast) var(--sx-ease), padding var(--sx-fast) ease; }
+.submenu-link {
+    transition:
+        background-color var(--sx-fast) ease,
+        color var(--sx-fast) ease,
+        transform var(--sx-fast) var(--sx-ease),
+        padding var(--sx-fast) ease;
+}
 .sidebar-sisin .nav-link:hover,
-.submenu-link:hover { transform: translateX(3px); }
+.submenu-link:hover {
+    transform: translateX(3px);
+}
 
 .sidebar-group.open > .sidebar-submenu,
-.sidebar-subgroup.open > .sidebar-subsubmenu { animation: sx-slide-down var(--sx-med) var(--sx-ease); }
-
-.chevron-icon { transition: transform var(--sx-med) var(--sx-ease); }
-
-.sidebar-backdrop.show { animation: sx-fade-in var(--sx-med) ease; }
-
-/* ---------- Tablas ---------- */
-.table-sisin tbody tr { animation: sx-row-in .4s var(--sx-ease) backwards; transition: background-color var(--sx-fast) ease; }
-.table-sisin tbody tr:nth-child(1)  { animation-delay: .02s; }
-.table-sisin tbody tr:nth-child(2)  { animation-delay: .04s; }
-.table-sisin tbody tr:nth-child(3)  { animation-delay: .06s; }
-.table-sisin tbody tr:nth-child(4)  { animation-delay: .08s; }
-.table-sisin tbody tr:nth-child(5)  { animation-delay: .10s; }
-.table-sisin tbody tr:nth-child(6)  { animation-delay: .12s; }
-.table-sisin tbody tr:nth-child(7)  { animation-delay: .14s; }
-.table-sisin tbody tr:nth-child(8)  { animation-delay: .16s; }
-.table-sisin tbody tr:nth-child(9)  { animation-delay: .18s; }
-.table-sisin tbody tr:nth-child(10) { animation-delay: .20s; }
-.table-sisin tbody tr:nth-child(11) { animation-delay: .22s; }
-.table-sisin tbody tr:nth-child(12) { animation-delay: .24s; }
-/* Tablas largas (cientos de filas): sin animación a partir de la fila 13 para no perder fluidez */
-.table-sisin tbody tr:nth-child(n+13) { animation: none; }
-.table-sisin tbody tr:hover > td { background-color: rgba(255, 255, 255, .035); }
-.table-sisin tbody td { transition: background-color var(--sx-fast) ease; }
-
-/* ---------- Botones ---------- */
-.btn {
-    transition: transform var(--sx-fast) var(--sx-ease), box-shadow var(--sx-fast) ease,
-                background-color var(--sx-fast) ease, color var(--sx-fast) ease, border-color var(--sx-fast) ease, opacity var(--sx-fast) ease;
+.sidebar-subgroup.open > .sidebar-subsubmenu {
+    animation: sx-slide-down var(--sx-med) var(--sx-ease);
 }
-.btn:not(:disabled):not(.disabled):not(.btn-close):hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(0, 0, 0, .28); }
-.btn:not(:disabled):not(.disabled):not(.btn-close):active { transform: translateY(0) scale(.97); box-shadow: none; }
 
-/* Botón en proceso (lo marca animaciones.js al enviar un formulario) */
-.btn.sx-cargando { pointer-events: none; opacity: .75; }
+.chevron-icon {
+    transition: transform var(--sx-med) var(--sx-ease);
+}
+
+.sidebar-backdrop.show {
+    animation: sx-fade-in var(--sx-med) ease;
+}
+
+.table-sisin tbody tr {
+    animation: sx-row-in 0.4s var(--sx-ease) backwards;
+    transition: background-color var(--sx-fast) ease;
+}
+.table-sisin tbody tr:nth-child(1) {
+    animation-delay: 0.02s;
+}
+.table-sisin tbody tr:nth-child(2) {
+    animation-delay: 0.04s;
+}
+.table-sisin tbody tr:nth-child(3) {
+    animation-delay: 0.06s;
+}
+.table-sisin tbody tr:nth-child(4) {
+    animation-delay: 0.08s;
+}
+.table-sisin tbody tr:nth-child(5) {
+    animation-delay: 0.1s;
+}
+.table-sisin tbody tr:nth-child(6) {
+    animation-delay: 0.12s;
+}
+.table-sisin tbody tr:nth-child(7) {
+    animation-delay: 0.14s;
+}
+.table-sisin tbody tr:nth-child(8) {
+    animation-delay: 0.16s;
+}
+.table-sisin tbody tr:nth-child(9) {
+    animation-delay: 0.18s;
+}
+.table-sisin tbody tr:nth-child(10) {
+    animation-delay: 0.2s;
+}
+.table-sisin tbody tr:nth-child(11) {
+    animation-delay: 0.22s;
+}
+.table-sisin tbody tr:nth-child(12) {
+    animation-delay: 0.24s;
+}
+
+.table-sisin tbody tr:nth-child(n + 13) {
+    animation: none;
+}
+.table-sisin tbody tr:hover > td {
+    background-color: rgba(255, 255, 255, 0.035);
+}
+.table-sisin tbody td {
+    transition: background-color var(--sx-fast) ease;
+}
+
+.btn {
+    transition:
+        transform var(--sx-fast) var(--sx-ease),
+        box-shadow var(--sx-fast) ease,
+        background-color var(--sx-fast) ease,
+        color var(--sx-fast) ease,
+        border-color var(--sx-fast) ease,
+        opacity var(--sx-fast) ease;
+}
+.btn:not(:disabled):not(.disabled):not(.btn-close):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
+}
+.btn:not(:disabled):not(.disabled):not(.btn-close):active {
+    transform: translateY(0) scale(0.97);
+    box-shadow: none;
+}
+
+.btn.sx-cargando {
+    pointer-events: none;
+    opacity: 0.75;
+}
 .btn.sx-cargando::after {
     content: "";
     display: inline-block;
-    width: .9em;
-    height: .9em;
-    margin-left: .55rem;
-    vertical-align: -.12em;
+    width: 0.9em;
+    height: 0.9em;
+    margin-left: 0.55rem;
+    vertical-align: -0.12em;
     border: 2px solid currentColor;
     border-right-color: transparent;
     border-radius: 50%;
-    animation: sx-spin .6s linear infinite;
+    animation: sx-spin 0.6s linear infinite;
 }
 
-/* ---------- Formularios ---------- */
-.form-control, .form-select {
-    transition: border-color var(--sx-fast) ease, box-shadow var(--sx-fast) ease, background-color var(--sx-fast) ease;
+.form-control,
+.form-select {
+    transition:
+        border-color var(--sx-fast) ease,
+        box-shadow var(--sx-fast) ease,
+        background-color var(--sx-fast) ease;
 }
 
-/* ---------- Modales, menús desplegables y alertas ---------- */
+/*  Modales, menús desplegables y alertas  */
 .modal.fade .modal-dialog {
-    transform: translateY(-24px) scale(.94);
-    transition: transform var(--sx-med) var(--sx-ease), opacity var(--sx-med) ease;
+    transform: translateY(-24px) scale(0.94);
+    transition:
+        transform var(--sx-med) var(--sx-ease),
+        opacity var(--sx-med) ease;
     opacity: 0;
 }
-.modal.show .modal-dialog { transform: none; opacity: 1; }
-.modal-backdrop { backdrop-filter: blur(2px); }
+.modal.show .modal-dialog {
+    transform: none;
+    opacity: 1;
+}
+.modal-backdrop {
+    backdrop-filter: blur(2px);
+}
 
-.dropdown-menu.show { animation: sx-slide-down .22s var(--sx-ease); }
+.dropdown-menu.show {
+    animation: sx-slide-down 0.22s var(--sx-ease);
+}
 
 .alerta-sisin,
-.alert { animation: sx-slide-down .45s var(--sx-ease) backwards; }
-.alerta-sisin.sx-saliendo { animation: sx-alert-out .4s ease forwards; }
+.alert {
+    animation: sx-slide-down 0.45s var(--sx-ease) backwards;
+}
+.alerta-sisin.sx-saliendo {
+    animation: sx-alert-out 0.4s ease forwards;
+}
 
-.badge, .badge-count, .badge-programa { transition: background-color var(--sx-fast) ease, transform var(--sx-fast) var(--sx-ease); }
-.badge-count { animation: sx-pop .5s var(--sx-ease) backwards .15s; }
+.badge,
+.badge-count,
+.badge-programa {
+    transition:
+        background-color var(--sx-fast) ease,
+        transform var(--sx-fast) var(--sx-ease);
+}
+.badge-count {
+    animation: sx-pop 0.5s var(--sx-ease) backwards 0.15s;
+}
 
-/* ---------- Login ---------- */
-.auth-form-box > * { animation: sx-fade-up .6s var(--sx-ease) backwards; }
-.auth-form-box > *:nth-child(1) { animation-delay: .05s; }
-.auth-form-box > *:nth-child(2) { animation-delay: .12s; }
-.auth-form-box > *:nth-child(3) { animation-delay: .19s; }
-.auth-form-box > *:nth-child(4) { animation-delay: .26s; }
-.auth-form-box > *:nth-child(5) { animation-delay: .33s; }
-.auth-form-box > *:nth-child(n+6) { animation-delay: .40s; }
-.auth-brand  { animation: sx-fade-left .6s var(--sx-ease) backwards; }
-.auth-right-panel { animation: sx-fade-in 1s ease backwards .2s; }
+/* Login*/
+.auth-form-box > * {
+    animation: sx-fade-up 0.6s var(--sx-ease) backwards;
+}
+.auth-form-box > *:nth-child(1) {
+    animation-delay: 0.05s;
+}
+.auth-form-box > *:nth-child(2) {
+    animation-delay: 0.12s;
+}
+.auth-form-box > *:nth-child(3) {
+    animation-delay: 0.19s;
+}
+.auth-form-box > *:nth-child(4) {
+    animation-delay: 0.26s;
+}
+.auth-form-box > *:nth-child(5) {
+    animation-delay: 0.33s;
+}
+.auth-form-box > *:nth-child(n + 6) {
+    animation-delay: 0.4s;
+}
+.auth-brand {
+    animation: sx-fade-left 0.6s var(--sx-ease) backwards;
+}
+.auth-right-panel {
+    animation: sx-fade-in 1s ease backwards 0.2s;
+}
 
-/* ---------- Accesibilidad: sin movimiento ---------- */
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-        animation-duration: .01ms !important;
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
         animation-delay: 0s !important;
         animation-iteration-count: 1 !important;
-        transition-duration: .01ms !important;
+        transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
-    ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation: none !important;
+    }
 }

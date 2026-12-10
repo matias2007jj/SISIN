@@ -21,7 +21,7 @@ class MenuController extends Controller
         /** @var Usuario $user */
         $user           = Auth::user();$ids            = $user->idsProgramasPermitidos();$verInstitucion = $user->veTodaLaInstitucion();$institucion    = $user->institucionActiva();$global         = $user->esSuperusuario() && !$institucion;
 
-        $bienes = Bien::query();$inventarios = Inventario::query()->where('estado_inventario', 'ABIERTO');
+        $bienes      = Bien::query();$inventarios = Inventario::query()->where('estado_inventario', 'ABIERTO');
 
         if (! $verInstitucion) {
             $bienes->whereHas('sala', fn ($q) => $q->whereIn('programa_estudio_id',$ids));
@@ -43,29 +43,32 @@ class MenuController extends Controller
                 ['label' => 'Usuarios',             'value' => $this->totalUsuarios()],
             ];
         } elseif ($user->puede('institucion.ver')) {$resumen = [
-                ['label' => 'Mis programas',          'value' => count($ids)],
-                ['label' => 'Personal a cargo',       'value' => Asignacion::whereIn('programa_estudio_id', $ids)->distinct()->count('personal_id')],
-                ['label' => 'Bienes operativos',      'value' => $operativos],
-                ['label' => 'Inventarios abiertos',   'value' => $inventarios->count()],
+                ['label' => 'Mis programas',        'value' => count($ids)],
+                ['label' => 'Personal a cargo',     'value' => Asignacion::whereIn('programa_estudio_id', $ids)->distinct()->count('personal_id')],
+                ['label' => 'Bienes operativos',    'value' => $operativos],
+                ['label' => 'Inventarios abiertos', 'value' => $inventarios->count()],
             ];
         } else {
             $resumen = [
                 ['label' => 'Mis programas',        'value' => count($ids)],
                 ['label' => 'Bienes operativos',    'value' => $operativos],
-                ['label' => 'Bienes inactivos',     'value' => $inactivos, 'warn' => true],
+                ['label' => 'Bienes inactivos',     'value' => $inactivos, 'warn' => $inactivos > 0],
                 ['label' => 'Inventarios abiertos', 'value' => $inventarios->count()],
             ];
         }
 
-/////////////////
+        $programasUsuario =$verInstitucion
+            ? collect()
+            : ProgramaEstudio::query()->whereIn('id', $ids)->orderBy('nombre')->pluck('nombre');
 
         return view('menu', [
-            'resumen'        => $resumen,
-            'accesos'        => $this->accesos($user,$institucion),
-            'institucion'    => $institucion,
-            'global'         => $global,
-            'bienesActivos'  => $operativos,
-            'bienesInactivos'=> $inactivos,
+            'programasUsuario' => $programasUsuario,
+            'resumen'          => $resumen,
+            'accesos'          => $this->accesos($user,$institucion),
+            'institucion'      => $institucion,
+            'global'           => $global,
+            'bienesActivos'    => $operativos,
+            'bienesInactivos'  => $inactivos,
         ]);
     }
 

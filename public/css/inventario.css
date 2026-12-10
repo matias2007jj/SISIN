@@ -21,20 +21,146 @@
     border: 1px solid rgba(239, 68, 68, 0.35);
 }
 
-.tabla-bienes-inv {
-    max-height: 240px;
-    overflow-y: auto;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
+.modal-inv-amplio {
+    max-width: 1440px;
+    width: 95vw;
+    margin: 0.75rem auto;
 }
+
+#modalInventario .modal-body {
+    max-height: 82vh;
+    overflow-y: auto;
+    padding: 1.25rem 1.5rem;
+}
+
+.panel-datos-inv {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    padding: 1rem;
+}
+
+.tarjeta-responsables-inv {
+    background: #0b1114;
+    border: 1px solid rgba(16, 185, 129, 0.22);
+    border-left: 3px solid #10b981;
+    border-radius: 10px;
+    padding: 0.65rem 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.tarjeta-responsables-inv .resp-titulo {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: #34d399;
+}
+
+.tarjeta-responsables-inv .resp-fila {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    padding-top: 0.35rem;
+}
+
+.tarjeta-responsables-inv .resp-fila:first-of-type {
+    border-top: none;
+    padding-top: 0;
+}
+
+.tarjeta-responsables-inv .resp-rol {
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #94a3b8;
+    letter-spacing: 0.4px;
+}
+
+.tarjeta-responsables-inv input.resp-valor {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    box-shadow: none !important;
+    color: #f1f5f9 !important;
+    font-size: 0.83rem !important;
+    font-weight: 600 !important;
+    width: 100%;
+    cursor: default;
+}
+
+.tarjeta-responsables-inv input.resp-valor::placeholder {
+    color: #64748b;
+    font-style: italic;
+    font-weight: 400;
+}
+
+.buscador-bienes-modal {
+    max-width: 270px;
+    background-color: #0b1114 !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    border-radius: 8px;
+    font-size: 0.82rem;
+}
+
+.buscador-bienes-modal:focus {
+    border-color: #10b981 !important;
+    box-shadow: 0 0 0 0.18rem rgba(16, 185, 129, 0.2) !important;
+}
+
+.tabla-bienes-inv {
+    min-height: 520px;
+    max-height: 68vh;
+    overflow-y: auto;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+}
+
+.tabla-bienes-inv table {
+    margin-bottom: 0;
+}
+
+.tabla-bienes-inv th,
+.tabla-bienes-inv td {
+    padding: 0.58rem 0.75rem;
+    vertical-align: middle;
+    font-size: 0.84rem;
+}
+
 .tabla-bienes-inv thead th {
     position: sticky;
     top: 0;
-    background: #0d1117;
-    z-index: 1;
+    background: #0e161a;
+    z-index: 2;
+    white-space: nowrap;
 }
+
+@media (max-width: 991.98px) {
+    .modal-inv-amplio {
+        width: 96vw;
+    }
+    .buscador-bienes-modal {
+        max-width: 100%;
+    }
+    .tabla-bienes-inv {
+        min-height: 300px;
+        max-height: 48vh;
+    }
+    .tabla-bienes-inv table {
+        min-width: 720px;
+    }
+}
+
 .mi-modal .campo input[readonly] {
-    opacity: 0.75;
+    opacity: 0.85;
     cursor: default;
 }
 
@@ -405,5 +531,23 @@ input.js-drelm.error {
         content: "N° DRELM: ";
         color: #94a3b8;
         font-size: 0.78rem;
+    }
+}
+
+@media (min-width: 992px) {
+    #modalInventario .modal-body > .row {
+        display: grid !important;
+        grid-template-columns: 390px minmax(0, 1fr) !important;
+        gap: 1.5rem !important;
+        align-items: stretch !important;
+        margin: 0 !important;
+    }
+
+    #modalInventario .modal-body > .row > .col-lg-4,
+    #modalInventario .modal-body > .row > .col-lg-8 {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        padding: 0 !important;
     }
 }

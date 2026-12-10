@@ -13,6 +13,7 @@ body {
 main.plantilla-page {
     width: 100% !important;
     max-width: 1300px !important;
+    min-width: 0;
     margin: 0 auto !important;
     padding: 0 1.5rem 3rem 1.5rem;
     box-sizing: border-box;
@@ -26,6 +27,7 @@ main.plantilla-page {
     padding: 2rem !important;
     color: #f3f4f6 !important;
     width: 100% !important;
+    min-width: 0;
     box-sizing: border-box;
 }
 
@@ -104,75 +106,85 @@ main.plantilla-page {
     --bs-table-border-color: rgba(255, 255, 255, 0.08) !important;
     background-color: #0b1114 !important;
     border-radius: 12px;
-    overflow: hidden;
+}
+
+.table-sisin {
+    margin-bottom: 0;
 }
 
 .table-sisin thead th {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 5 !important;
     background-color: #0e161a !important;
     color: #9ca3af !important;
     border-bottom: 1px solid rgba(16, 185, 129, 0.25) !important;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
 }
 
 .table-sisin tbody td {
     background-color: #0b1114 !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
 }
-main:has(#tablaRegistros),
-section:has(#tablaRegistros),
-div:has(#tablaRegistros) {
-    max-width: none !important;
-}
 
-div:has(> .table-sisin-wrapper),
-.table-sisin-wrapper {
-    width: 100% !important;
-    max-width: 100% !important;
-}
-
-@media (min-width: 992px) {
-    .table-sisin-wrapper {
-        overflow-x: clip !important;
-    }
-
-    #tablaRegistros {
-        width: 100% !important;
-        min-width: 0 !important;
-    }
-}
-
-#tablaRegistros th,
-#tablaRegistros td {
-    padding: 0.8rem 0.65rem;
-    vertical-align: middle;
-}
-
-#tablaRegistros th,
-#tablaRegistros .badge,
-#tablaRegistros .badge-rol,
-#tablaRegistros .badge-estado-activo,
-#tablaRegistros .badge-estado-inactivo,
-#tablaRegistros .btn-action-icon {
-    white-space: nowrap;
-}
-
-@media (min-width: 768px) {
-    .search-toolbar {
-        min-width: 390px;
-    }
-}
-
-/* Expande el contenedor principal en todas las vistas con tablas del sistema */
 main:has(.table-sisin),
 section:has(.table-sisin),
 div:has(.table-sisin) {
     max-width: none !important;
     width: 100% !important;
+    min-width: 0;
 }
 
 div:has(> .table-sisin-wrapper),
 .table-sisin-wrapper {
     width: 100% !important;
     max-width: 100% !important;
+    min-width: 0;
+    overflow-y: auto !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.table-sisin-wrapper::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.table-sisin-wrapper::-webkit-scrollbar-thumb {
+    background: rgba(16, 185, 129, 0.45);
+    border-radius: 4px;
+}
+
+.table-sisin-wrapper::-webkit-scrollbar-track {
+    background: #0b1114;
+}
+
+@media (max-width: 991.98px) {
+    div.table-responsive.table-sisin-wrapper {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow-x: auto !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+
+    div.table-responsive.table-sisin-wrapper > table.table-sisin {
+        width: max-content !important;
+        min-width: 850px !important;
+        table-layout: auto !important;
+    }
+}
+
+@media (max-width: 767.98px) {
+    main.plantilla-page {
+        padding: 0 0.75rem 2rem 0.75rem;
+    }
+
+    .plantilla-card {
+        padding: 1.25rem !important;
+    }
 }
 
 @media (min-width: 992px) {
@@ -180,7 +192,8 @@ div:has(> .table-sisin-wrapper),
         overflow-x: clip !important;
     }
 
-    .table-sisin {
+    .table-sisin,
+    #tablaRegistros {
         width: 100% !important;
         min-width: 0 !important;
     }
@@ -189,6 +202,12 @@ div:has(> .table-sisin-wrapper),
 .table-sisin th,
 .table-sisin td {
     padding: 0.9rem 1rem;
+    vertical-align: middle;
+}
+
+#tablaRegistros th,
+#tablaRegistros td {
+    padding: 0.8rem 0.65rem;
     vertical-align: middle;
 }
 
@@ -205,5 +224,120 @@ div:has(> .table-sisin-wrapper),
 @media (min-width: 768px) {
     .search-toolbar {
         min-width: 390px;
+    }
+}
+
+.sisin-paginacion-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.9rem;
+    padding: 0.6rem 0.25rem;
+    font-size: 0.85rem;
+    color: #9ca3af;
+}
+
+.sisin-paginacion-controles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.sisin-page-btn {
+    background-color: #0b1114;
+    color: #e5e7eb;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    padding: 0.32rem 0.68rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.sisin-page-btn:hover:not(:disabled) {
+    border-color: #10b981;
+    color: #10b981;
+}
+
+.sisin-page-btn.active {
+    background-color: #10b981;
+    border-color: #10b981;
+    color: #0b1114;
+    font-weight: 800;
+}
+
+.sisin-page-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+tr.fila-oculta-pagina {
+    display: none !important;
+}
+
+@media (min-width: 992px) {
+    body:has(.table-sisin-wrapper) {
+        height: 100dvh !important;
+        overflow: hidden !important;
+    }
+
+    main.plantilla-page:has(.table-sisin-wrapper) {
+        height: 100dvh !important;
+        min-height: 100dvh !important;
+        max-height: 100dvh !important;
+        padding-top: 1rem !important;
+        padding-bottom: 1rem !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+    }
+
+    .plantilla-card:has(.table-sisin-wrapper) {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+        margin-bottom: 0 !important;
+        padding-bottom: 1.1rem !important;
+    }
+
+    .plantilla-card:has(.table-sisin-wrapper) .plantilla-body {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+    }
+
+    .plantilla-body > .table-sisin-wrapper {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        height: auto !important;
+        overflow-y: auto !important;
+        overflow-x: auto !important;
+    }
+
+    .plantilla-body > .sisin-paginacion-bar {
+        flex-shrink: 0 !important;
+        margin-top: 0.75rem !important;
+        margin-bottom: 0 !important;
+        padding-bottom: 0 !important;
+    }
+}
+
+@media (max-width: 991.98px) {
+    main.plantilla-page:has(.table-sisin-wrapper) {
+        min-height: calc(100dvh - 60px) !important;
+        padding-bottom: 1rem !important;
+    }
+
+    .plantilla-body > .table-sisin-wrapper {
+        max-height: 58dvh !important;
     }
 }

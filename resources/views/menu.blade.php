@@ -16,6 +16,9 @@
         <h2>Panel de Control</h2>
         <p>
             {{ $u->rol_etiqueta }}
+            @if (($programasUsuario ?? collect())->isNotEmpty())
+                · {{ $programasUsuario->join(', ') }}
+            @endif
             · {{ $institucion->nombre ?? 'Todas las instituciones' }}
         </p>
     </div>

@@ -32,7 +32,6 @@ class InventarioDetalle extends Model
         return $this->belongsTo(Bien::class);
     }
 
-    /** Copia el estado actual del bien (la "foto" del inventario). */
     public static function datosDesdeBien(Bien $bien, ?string $nroDrelm = null): array
     {
         $bien->loadMissing(['grupo', 'tipo', 'marca', 'modelo', 'estado']);
@@ -47,7 +46,7 @@ class InventarioDetalle extends Model
             'nombre_tipo'            => $bien->tipo?->nombre,
             'descripcion'            => $bien->descripcion,
             'marca_id'               => $bien->marca_id,
-            'nombre_marca'           => $bien->marca?->nombre,   // null-safe: bienes sin marca no se pierden
+            'nombre_marca'           => $bien->marca?->nombre, 
             'modelo_id'              => $bien->modelo_id,
             'nombre_modelo'          => $bien->modelo?->nombre,
             'serie_medida'           => $bien->serie_medida,

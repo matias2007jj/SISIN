@@ -23,7 +23,6 @@ body.swal2-shown {
     padding-right: 0 !important;
 }
 
-/* ===== Estructura dividida 50 / 50 ===== */
 .auth-split-wrapper {
     display: flex;
     min-height: 100vh;
@@ -31,7 +30,6 @@ body.swal2-shown {
     background-color: var(--bg-body);
 }
 
-/* ===== Panel Izquierdo centrado y elevado ===== */
 .auth-left-panel {
     flex: 1 1 50%;
     min-height: 100vh;
@@ -108,7 +106,6 @@ body.swal2-shown {
     margin: 0 0 2.35rem;
 }
 
-/* ===== Inputs ampliados con etiqueta sobre el borde superior ===== */
 .notched-group {
     position: relative;
     margin-bottom: 1.75rem;
@@ -197,7 +194,6 @@ body.swal2-shown {
     color: var(--accent-green);
 }
 
-/* ===== Botón principal esmeralda ===== */
 .btn-sisin-submit {
     width: 100%;
     height: 58px;
@@ -233,7 +229,6 @@ body.swal2-shown {
     font-weight: 700;
 }
 
-/* ===== Panel Derecho con Logo SISIN ===== */
 .auth-right-panel {
     flex: 1 1 50%;
     position: relative;
@@ -294,7 +289,6 @@ body.swal2-shown {
     background: #d1fae5;
 }
 
-/* ===== Responsive móvil ===== */
 @media (max-width: 991.98px) {
     .auth-left-panel {
         flex: 1 1 100%;
@@ -306,7 +300,6 @@ body.swal2-shown {
     }
 }
 
-/* ===== SweetAlert2 con paleta del menú ===== */
 .swal2-container {
     background: rgba(0, 0, 0, 0.65) !important;
     backdrop-filter: blur(5px) !important;

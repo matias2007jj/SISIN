@@ -27,7 +27,7 @@ class Institucion extends Model
 
     public function formatoExportacion(): array
     {
-        $lineas = array_values(array_filter(array_map('trim', explode('\vert{}', (string)$this->encabezado))));
+        $lineas = array_values(array_filter(array_map('trim', explode('|', (string) $this->encabezado))));
         if (! $lineas) {
             $lineas = [mb_strtoupper((string)$this->nombre, 'UTF-8')];
         }
@@ -100,9 +100,18 @@ class Institucion extends Model
         if (! $ruta) {
             return null;
         }
-        $completa = storage_path('app/public/' . ltrim($ruta, '/'));
+        $ruta = ltrim($ruta, '/');
 
-        return is_file($completa) ? (file_get_contents($completa) ?: null) : null;
+        foreach ([storage_path('app/public/' . $ruta), public_path('storage/' . $ruta)] as $completa) {
+            if (is_file($completa)) {
+                $contenido = @file_get_contents($completa);
+                if ($contenido !== false && $contenido !== '') {
+                    return $contenido;
+                }
+            }
+        }
+
+        return null;
     }
 
     public function programas(): HasMany

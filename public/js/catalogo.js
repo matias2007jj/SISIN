@@ -12,7 +12,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const rows = document.querySelectorAll(tablaSelector);
         const contador = contadorSelector ? document.querySelector(contadorSelector) : null;
 
-        // Guardar opciones originales de programas para filtrar en cascada por institución
         const opcionesPrograma = filtroPrograma
             ? Array.from(filtroPrograma.options).slice(1).map((opt) => ({
                   value: opt.value,

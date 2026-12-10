@@ -471,7 +471,7 @@ class BienExcelService
     {
         return $this->generarDesdePlantillaOficial(
             collect([]),
-            ['programa' => 'OFICINA DE CÓMPUTO'],
+            ['programa' => '', 'plantilla_vacia' => true],
             'PLANTILLA_INVENTARIO_OFICIAL.xlsx'
         );
     }
@@ -501,6 +501,7 @@ class BienExcelService
 
         $tituloSalaUpper = mb_strtoupper($tituloSala, 'UTF-8');
         $fechaHoy        = $metadatos['fecha'] ?? date('d/m/Y');
+        $plantillaVacia  = ($metadatos['plantilla_vacia'] ?? false) === true;
 
         if (array_key_exists('A3:L3', $sheet->getMergeCells())) {
             $sheet->unmergeCells('A3:L3');
@@ -512,7 +513,7 @@ class BienExcelService
         $sheet->getColumnDimension('K')->setWidth(13);
         $sheet->getColumnDimension('L')->setWidth(42);
 
-        $textoEnImagen = $this->construirTarjetaInstituto($sheet, $formato);
+        $textoEnImagen = $this->construirTarjetaInstituto($sheet, $formato, $plantillaVacia);
 
         if (! $textoEnImagen) {
             if (! array_key_exists('H2:H5', $sheet->getMergeCells())) {
@@ -532,7 +533,7 @@ class BienExcelService
         if (! array_key_exists('J1:L5', $sheet->getMergeCells())) {
             $sheet->mergeCells('J1:L5');
         }
-        $sheet->setCellValue('J1', 'INVENTARIO DE ' . $tituloSalaUpper);
+        $sheet->setCellValue('J1', $plantillaVacia ? '' : 'INVENTARIO DE ' . $tituloSalaUpper);
         $sheet->getStyle('J1:L5')->applyFromArray([
             'font'      => ['name' => 'Arial', 'size' => 14, 'bold' => true],
             'alignment' => [
@@ -552,7 +553,7 @@ class BienExcelService
             ],
         ]);
 
-        if ($formato !== null) {
+        if ($formato !== null || $plantillaVacia) {
             foreach (['D7', 'G7', 'J7', 'D9', 'G9', 'J9'] as $celda) {
                 $sheet->setCellValue($celda, '');
             }
@@ -567,8 +568,8 @@ class BienExcelService
             $sheet->getStyle('D7:J9')->getAlignment()->setWrapText(true);
         }
 
-        $sheet->setCellValue('G11', $fechaHoy);
-        $sheet->setCellValue('J11', $tituloSalaUpper);
+        $sheet->setCellValue('G11', $plantillaVacia ? '' : $fechaHoy);
+        $sheet->setCellValue('J11', $plantillaVacia ? '' : $tituloSalaUpper);
 
         $nombreHoja = preg_replace('/[\\\\\\/\\?\\*\\[\\]:]/', '', $tituloSalaUpper) ?: 'INVENTARIO';
         $sheet->setTitle(mb_substr($nombreHoja, 0, 31));
@@ -614,7 +615,6 @@ class BienExcelService
 
         $estiloFilaBase = $sheet->getStyle('A14:L14')->exportArray();
 
-        // Limpiar combinaciones de celdas y contenido residual de la plantilla desde la fila 14 hacia abajo
         foreach ($sheet->getMergeCells() as $rangoMerge) {
             if (preg_match('/^[A-Z]+(\d+):/', $rangoMerge, $mRow) && (int) $mRow[1] >= 14) {
                 $sheet->unmergeCells($rangoMerge);
@@ -730,7 +730,9 @@ class BienExcelService
             ]);
         }
 
-        $firmas = $formato === null ? $this->firmasPlantillaOficial() : [];
+        $firmas = $plantillaVacia
+            ? array_fill(0, 3, ['nombre' => '', 'cargo' => ''])
+            : ($formato === null ? $this->firmasPlantillaOficial() : []);
 
         $filaFirmasLaterales = $filaNota + 5;
         $filaFirmaCentral    = $filaFirmasLaterales + 3;
@@ -768,7 +770,7 @@ class BienExcelService
         ]);
     }
 
-    private function construirTarjetaInstituto($sheet, ?array $formato = null): bool
+    private function construirTarjetaInstituto($sheet, ?array $formato = null, bool $sinMarca = false): bool
     {
         if (! function_exists('imagecreatetruecolor')) {
             return false;
@@ -787,16 +789,16 @@ class BienExcelService
             $nombre = $drawing->getName();
             $coord  = $drawing->getCoordinates();
 
-            if ($nombre === '13 Imagen' || $coord === 'G2') {
+            if ($nombre === 'TarjetaInstituto' || $nombre === '7 Imagen' || $coord === 'F1') {
+                $indicesQuitar[] = $idx;
+            } elseif (in_array($nombre, ['13 Imagen', '4 Imagen'], true) || in_array($coord, ['G1', 'G2'], true)) {
                 $data = @file_get_contents($drawing->getPath());
                 if ($data !== false) {
                     $logoPlantilla = $data;
                 }
                 $indicesQuitar[] = $idx;
-            } elseif ($nombre === '7 Imagen' || $nombre === 'TarjetaInstituto' || $coord === 'F1') {
-                $indicesQuitar[] = $idx;
-            } elseif ($nombre === '3 Imagen' || $coord === 'B2') {
-                if ($formato !== null && empty($formato['logo_drelm'])) {
+            } elseif ($nombre === '3 Imagen' || in_array($coord, ['B2', 'C1'], true)) {
+                if ($sinMarca || ($formato !== null && empty($formato['logo_drelm']))) {
                     $indicesQuitar[] = $idx;
                 } else {
                     $tieneDrelmHoja = true;
@@ -814,6 +816,10 @@ class BienExcelService
         rsort($indicesQuitar);
         foreach ($indicesQuitar as $idx) {
             unset($drawings[$idx]);
+        }
+
+        if ($sinMarca) {
+            return true;
         }
 
         if (! $tieneDrelmHoja && ! empty($formato['logo_drelm']) && function_exists('imagecreatefromstring')) {
@@ -836,7 +842,7 @@ class BienExcelService
         if ($formato === null) {
             $logoBin = $logoPlantilla;
         } else {
-            $logoBin = $this->extraerBinarioLogo($formato['logo'] ?? null) ?? $logoPlantilla;
+            $logoBin = $this->extraerBinarioLogo($formato['logo'] ?? null);
         }
 
         $logoSrc = ($logoBin !== null && function_exists('imagecreatefromstring'))
@@ -878,6 +884,7 @@ class BienExcelService
         }
 
         $fuentesPosibles = [
+            storage_path('app/fonts/LiberationSerif-Bold.ttf'),
             'C:\\Windows\\Fonts\\timesbd.ttf',
             'C:\\Windows\\Fonts\\arialbd.ttf',
             '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf',

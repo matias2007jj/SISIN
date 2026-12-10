@@ -171,12 +171,52 @@
             </ul>
         </div>
 
-        {{-- Botón inferior de Cerrar sesión --}}
-        <form method="POST" action="{{ route('logout') }}" class="m-0">
+        {{-- Botón inferior de Cerrar sesión (pide confirmación antes de salir) --}}
+        <form method="POST" action="{{ route('logout') }}" id="formCerrarSesion" class="m-0">
             @csrf
-            <button type="submit" class="btn-sidebar-logout">
+            <button type="button" class="btn-sidebar-logout" data-bs-toggle="modal" data-bs-target="#modalCerrarSesion">
                 <span>Cerrar sesión</span>
             </button>
         </form>
     </div>
 </aside>
+
+{{-- Modal de confirmación de cierre de sesión --}}
+<div class="modal fade modal-cerrar-sesion" id="modalCerrarSesion" tabindex="-1" aria-labelledby="modalCerrarSesionTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-body text-center">
+                <div class="cs-icono" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <polyline points="16 17 21 12 16 7"/>
+                        <line x1="21" y1="12" x2="9" y2="12"/>
+                    </svg>
+                </div>
+                <h5 class="cs-titulo" id="modalCerrarSesionTitulo">¿Cerrar sesión?</h5>
+                <p class="cs-texto">¿Está seguro de que desea salir del sistema?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-cs-cancelar" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-cs-confirmar" form="formCerrarSesion" id="btnConfirmarCerrarSesion">Sí, cerrar sesión</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var modal = document.getElementById('modalCerrarSesion');
+        if (!modal) return;
+
+        document.body.appendChild(modal);
+
+        var form = document.getElementById('formCerrarSesion');
+        var btn = document.getElementById('btnConfirmarCerrarSesion');
+        if (form && btn) {
+            form.addEventListener('submit', function () {
+                btn.disabled = true;
+            });
+        }
+    });
+</script>

@@ -71,3 +71,63 @@ tr.fila-oculta-filtro {
 .error-catalogo-rapido {
     font-size: 0.85rem;
 }
+
+.modal:has(svg) .modal-body div:has(> svg),
+.modal:has(canvas) .modal-body div:has(> canvas) {
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    padding: 10px 8px !important;
+}
+
+.modal:has(svg) .modal-body svg,
+.modal:has(canvas) .modal-body canvas,
+.modal:has(svg) .modal-body img {
+    max-width: 100% !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: 58px !important;
+    display: block !important;
+    margin: 2px auto !important;
+}
+
+.modal:has(svg) .modal-body div:has(> svg) small,
+.modal:has(svg) .modal-body div:has(> svg) .text-muted,
+.modal:has(svg) .modal-body div:has(> svg) span:last-child,
+.modal:has(svg) .modal-body div:has(> svg) p:last-child,
+.modal:has(canvas) .modal-body div:has(> canvas) small,
+.modal:has(canvas) .modal-body div:has(> canvas) .text-muted,
+.modal:has(canvas) .modal-body div:has(> canvas) span:last-child,
+.modal:has(canvas) .modal-body div:has(> canvas) p:last-child {
+    color: #000000 !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+}
+
+@media print {
+    div:has(> svg),
+    div:has(> canvas) {
+        overflow: hidden !important;
+    }
+
+    div:has(> svg) svg,
+    div:has(> canvas) canvas,
+    div:has(> svg) img {
+        max-width: 100% !important;
+        width: auto !important;
+        height: auto !important;
+    }
+
+    div:has(> svg) small,
+    div:has(> svg) .text-muted,
+    div:has(> svg) span:last-child,
+    div:has(> svg) p:last-child,
+    div:has(> canvas) small,
+    div:has(> canvas) .text-muted,
+    div:has(> canvas) span:last-child,
+    div:has(> canvas) p:last-child {
+        color: #000000 !important;
+        font-weight: 700 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+}

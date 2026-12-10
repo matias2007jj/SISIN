@@ -51,7 +51,7 @@ class Usuario extends Authenticatable
     protected function casts(): array
     {
         return [
-            'password' => 'hashed',   
+            'password' => 'hashed',
             'activo'   => 'boolean',
         ];
     }
@@ -64,6 +64,16 @@ class Usuario extends Authenticatable
     public function institucion(): BelongsTo
     {
         return $this->belongsTo(Institucion::class)->withoutGlobalScope(InstitucionScope::class);
+    }
+
+    protected function nombreMostrar(): Attribute
+    {
+        return Attribute::get(function () {
+            $this->loadMissing('personal');
+            $nombre = trim((string) $this->personal?->nombre_completo);
+
+            return $nombre !== '' ? $nombre : (string) $this->username;
+        });
     }
 
     public function programas(): BelongsToMany

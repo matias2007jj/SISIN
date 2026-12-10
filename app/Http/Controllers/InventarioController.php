@@ -10,6 +10,7 @@ use App\Models\Usuario;
 use App\Services\BienExcelService;
 use App\Services\InventarioService;
 use App\Support\AsistentesTurno;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -81,6 +82,7 @@ class InventarioController extends Controller
 
         [$enServicio, $fueraDeServicio] = $this->separarDetalles($inventario);
         [$asistentes, $asistentesSinTurno] = $this->asistentesDeEntrega($inventario);
+        $verificados = $this->mapaVerificados($inventario);
 
         return view('almacen.inventario.show', [
             'inventario'         => $inventario,
@@ -90,7 +92,139 @@ class InventarioController extends Controller
             'fueraDeServicio'    => $fueraDeServicio,
             'totalEnServicio'    => $enServicio->count(),
             'puedeEditar'        => Auth::user()->puede('inventarios.registrar'),
+            'verificados'        => $verificados,
         ]);
+    }
+
+    public function verificarCodigo(Request $request, Inventario $inventario)
+    {
+        $this->autorizar($inventario);
+
+        if (! $inventario->estaAbierto()) {
+            return response()->json([
+                'ok'      => false,
+                'tipo'    => 'cerrado',
+                'mensaje' => 'Este inventario está CERRADO y no admite nuevas verificaciones.',
+            ], 422);
+        }
+
+        $codigo = mb_strtoupper(trim((string) $request->input('codigo', '')), 'UTF-8');
+        if ($codigo === '') {
+            return response()->json([
+                'ok'      => false,
+                'tipo'    => 'vacio',
+                'mensaje' => 'Ingrese o escanee un código válido.',
+            ], 422);
+        }
+
+        $bien = DB::table('bienes as b')
+            ->leftJoin('salas as s', 's.id', '=', 'b.sala_id')
+            ->leftJoin('programas_estudio as pe', 'pe.id', '=', 's.programa_estudio_id')
+            ->leftJoin('bien_codigos_inventario as bci', 'bci.bien_id', '=', 'b.id')
+            ->whereNull('b.deleted_at')
+            ->where(function ($query) use ($codigo) {
+                $query->whereRaw('UPPER(b.cbi) = ?', [$codigo])
+                      ->orWhereRaw('UPPER(COALESCE(b.codigo_patrimonial, "")) = ?', [$codigo])
+                      ->orWhereRaw('UPPER(COALESCE(bci.codigo_inventario, "")) = ?', [$codigo]);
+            })
+            ->select(
+                'b.id',
+                'b.cbi',
+                'b.descripcion',
+                'b.sala_id',
+                's.nombre as sala_nombre',
+                'pe.nombre as programa_nombre'
+            )
+            ->first();
+
+        $detalle = $inventario->detalles()
+            ->where(function ($q) use ($codigo, $bien) {
+                $q->whereRaw('UPPER(cbi) = ?', [$codigo]);
+                if ($bien) {
+                    $q->orWhere('bien_id', $bien->id);
+                }
+            })
+            ->first();
+
+        if (! $detalle) {
+            if ($bien) {
+                return response()->json([
+                    'ok'      => false,
+                    'tipo'    => 'desubicado',
+                    'mensaje' => "EQUIPO DESUBICADO: El bien {$bien->cbi} ({$bien->descripcion}) pertenece a la sala \"{$bien->sala_nombre}\" ({$bien->programa_nombre}).",
+                ], 409);
+            }
+
+            return response()->json([
+                'ok'      => false,
+                'tipo'    => 'no_encontrado',
+                'mensaje' => "No se encontró ningún bien registrado con el código: {$codigo}",
+            ], 404);
+        }
+
+        $totalVerif = $inventario->detalles()->whereNotNull('verificado_at')->count();
+
+        if ($detalle->verificado_at !== null) {
+            $horaPrevio = Carbon::parse($detalle->verificado_at)->format('h:i A');
+            $porPrevio  = $detalle->verificado_por ?: 'Usuario';
+
+            return response()->json([
+                'ok'            => true,
+                'ya_verificado' => true,
+                'detalle_id'    => $detalle->id,
+                'cbi'           => $detalle->cbi,
+                'descripcion'   => $detalle->descripcion,
+                'grupo'         => $detalle->nombre_grupo ?: 'SIN GRUPO',
+                'verificado'    => [
+                    'por'  => $porPrevio,
+                    'hora' => $horaPrevio,
+                ],
+                'total_verif'   => $totalVerif,
+                'mensaje'       => "El bien {$detalle->cbi} ya fue verificado por {$porPrevio} a las {$horaPrevio}.",
+            ]);
+        }
+
+        $ahoraLima  = now('America/Lima');
+        $nombreUser = Auth::user()->nombre_mostrar;
+
+        $detalle->verificado_por = $nombreUser;
+        $detalle->verificado_at  = $ahoraLima->format('Y-m-d H:i:s');
+        $detalle->save();
+
+        return response()->json([
+            'ok'            => true,
+            'ya_verificado' => false,
+            'detalle_id'    => $detalle->id,
+            'cbi'           => $detalle->cbi,
+            'descripcion'   => $detalle->descripcion,
+            'grupo'         => $detalle->nombre_grupo ?: 'SIN GRUPO',
+            'verificado'    => [
+                'por'  => $nombreUser,
+                'hora' => $ahoraLima->format('h:i A'),
+            ],
+            'total_verif'   => $totalVerif + 1,
+            'mensaje'       => "Verificado: {$detalle->cbi} - {$detalle->descripcion}",
+        ]);
+    }
+
+    public function exportarAuditoriaPdf(Inventario $inventario)
+    {
+        $this->autorizar($inventario);
+
+        $inventario->load(['programaEstudio.institucion', 'detalles']);
+        $verificados = $this->mapaVerificados($inventario);
+        $todos       = $inventario->detalles->sortBy([['nombre_grupo', 'asc'], ['cbi', 'asc']])->values();
+
+        [$listaVerificados, $listaFaltantes] = $todos->partition(fn ($d) => $d->verificado_at !== null);
+
+        return view('almacen.inventario.auditoria-pdf', [
+            'inventario'       => $inventario,
+            'verificados'      => $verificados,
+            'listaVerificados' => $listaVerificados->values(),
+            'listaFaltantes'   => $listaFaltantes->values(),
+            'totalBienes'      => $todos->count(),
+            'fechaReporte'     => now('America/Lima')->format('d/m/Y h:i A'),
+        ] + $this->responsablesEntrega($inventario));
     }
 
     public function bienesDeSala(Sala $sala)
@@ -200,6 +334,21 @@ class InventarioController extends Controller
             'cargo_entrega' => $entrega['cargo_entrega'],
             'anios_inv'     => $aniosInv,
         ], $inventario->programaEstudio->institucion);
+    }
+
+    private function mapaVerificados(Inventario $inventario): array
+    {
+        $mapa = [];
+        foreach ($inventario->detalles as $d) {
+            if ($d->verificado_at !== null) {
+                $mapa[$d->id] = [
+                    'por'  => $d->verificado_por ?: 'Usuario',
+                    'hora' => Carbon::parse($d->verificado_at)->format('h:i A'),
+                ];
+            }
+        }
+
+        return $mapa;
     }
 
     private function datosHistoricosInventario(Inventario $inventario): array

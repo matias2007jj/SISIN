@@ -188,7 +188,6 @@ class CatalogoController extends Controller
             return redirect()->back()->with('success', 'Estado registrado correctamente');
         }
 
-        // Si viene por AJAX desde el modal de Bienes sin programa_estudio_id, usamos el primer programa permitido
         if ($request->expectsJson() && ! $request->filled('programa_estudio_id')) {
             $primerPrograma = Auth::user()->idsProgramasPermitidos()[0] ?? null;
             if ($primerPrograma !== null) {
@@ -212,7 +211,6 @@ class CatalogoController extends Controller
         $nombreMayus = mb_strtoupper(trim($request->nombre));
         $tabla       = self::TABLAS[$catalogo];
 
-        // Si ya existe en el mismo programa de estudio, lo devolvemos sin duplicar
         $existente = DB::table($tabla)
             ->where('programa_estudio_id', $programaDestinoId)
             ->where('nombre', $nombreMayus)
@@ -406,7 +404,6 @@ class CatalogoController extends Controller
             return false;
         }
 
-        // Si tiene permiso para registrar bienes, permitir crear catálogos rápidos
         if ($accion === 'crear' && $catalogo !== 'estado' && $user->puede('bienes.registrar')) {
             return true;
         }

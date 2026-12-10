@@ -1,56 +1,277 @@
-/* Reporte de Bienes (diseño propio, distinto al formato oficial de la toma de inventario) */
-@page { size: A4 landscape; margin: 9mm; }
-* { box-sizing: border-box; }
-body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #1e293b; background: #fff; margin: 0; padding: 12px; }
-.pc { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@page {
+    size: A4 landscape;
+    margin: 9mm;
+}
+* {
+    box-sizing: border-box;
+}
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 8pt;
+    color: #1e293b;
+    background: #fff;
+    margin: 0;
+    padding: 12px;
+}
+.pc {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
 
-.barra-acciones { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #cbd5e1; }
-.btn-pdf { background: #1e3a5f; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
-.btn-cerrar { background: #475569; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
-@media print { body { padding: 0; } .no-print { display: none !important; } }
+.barra-acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #cbd5e1;
+}
+.btn-pdf {
+    background: #1e3a5f;
+    color: #fff;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 13px;
+}
+.btn-cerrar {
+    background: #475569;
+    color: #fff;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+}
+@media print {
+    body {
+        padding: 0;
+    }
+    .no-print {
+        display: none !important;
+    }
+}
 
 /* Encabezado */
-.rep-cab { width: 100%; border-collapse: collapse; border-bottom: 3px solid #1e3a5f; margin-bottom: 10px; }
-.rep-cab td { vertical-align: middle; padding: 0 0 8px; }
-.rep-logo { width: 90px; }
-.rep-logo img { max-height: 62px; max-width: 86px; }
-.rep-inst { padding-left: 10px; }
-.rep-inst .nombre { font-size: 12pt; font-weight: bold; color: #1e3a5f; line-height: 1.2; }
-.rep-inst .sub { font-size: 8pt; color: #64748b; margin-top: 2px; }
-.rep-titulo { text-align: right; }
-.rep-titulo .t1 { font-size: 15pt; font-weight: bold; color: #1e3a5f; letter-spacing: .5px; }
-.rep-titulo .t2 { font-size: 8pt; color: #64748b; margin-top: 3px; }
-.rep-drelm { width: 70px; text-align: right; padding-left: 10px; }
-.rep-drelm img { max-height: 52px; max-width: 66px; }
+.rep-cab {
+    width: 100%;
+    border-collapse: collapse;
+    border-bottom: 3px solid #1e3a5f;
+    margin-bottom: 10px;
+}
+.rep-cab td {
+    vertical-align: middle;
+    padding: 0 0 8px;
+}
+.rep-logo {
+    width: 90px;
+}
+.rep-logo img {
+    max-height: 62px;
+    max-width: 86px;
+}
+.rep-inst {
+    padding-left: 10px;
+}
+.rep-inst .nombre {
+    font-size: 12pt;
+    font-weight: bold;
+    color: #1e3a5f;
+    line-height: 1.2;
+}
+.rep-inst .sub {
+    font-size: 8pt;
+    color: #64748b;
+    margin-top: 2px;
+}
+.rep-titulo {
+    text-align: right;
+}
+.rep-titulo .t1 {
+    font-size: 15pt;
+    font-weight: bold;
+    color: #1e3a5f;
+    letter-spacing: 0.5px;
+}
+.rep-titulo .t2 {
+    font-size: 8pt;
+    color: #64748b;
+    margin-top: 3px;
+}
+.rep-drelm {
+    width: 70px;
+    text-align: right;
+    padding-left: 10px;
+}
+.rep-drelm img {
+    max-height: 52px;
+    max-width: 66px;
+}
 
 /* Resumen */
-.rep-resumen { width: 100%; border-collapse: separate; border-spacing: 6px 0; margin: 0 -6px 10px; }
-.rep-resumen td { background: #eef3f9; border-left: 4px solid #1e3a5f; padding: 6px 10px; }
-.rep-resumen .n { font-size: 14pt; font-weight: bold; color: #1e3a5f; line-height: 1; }
-.rep-resumen .l { font-size: 7pt; color: #64748b; text-transform: uppercase; letter-spacing: .4px; margin-top: 2px; }
+.rep-resumen {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 6px 0;
+    margin: 0 -6px 10px;
+}
+.rep-resumen td {
+    background: #eef3f9;
+    border-left: 4px solid #1e3a5f;
+    padding: 6px 10px;
+}
+.rep-resumen .n {
+    font-size: 14pt;
+    font-weight: bold;
+    color: #1e3a5f;
+    line-height: 1;
+}
+.rep-resumen .l {
+    font-size: 7pt;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-top: 2px;
+}
 
-.rep-info { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 8pt; }
-.rep-info td { padding: 2px 6px; }
-.rep-info .lbl { color: #64748b; font-weight: bold; width: 14%; }
+.rep-info {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 10px;
+    font-size: 8pt;
+}
+.rep-info td {
+    padding: 2px 6px;
+}
+.rep-info .lbl {
+    color: #64748b;
+    font-weight: bold;
+    width: 14%;
+}
 
 /* Bloque por sala */
-.sala-banda { background: #1e3a5f; color: #fff; font-weight: bold; font-size: 9.5pt; padding: 5px 10px; margin-top: 10px; border-radius: 3px 3px 0 0; page-break-after: avoid; }
-.sala-banda span { float: right; font-weight: normal; font-size: 8pt; }
+.sala-banda {
+    background: #1e3a5f;
+    color: #fff;
+    font-weight: bold;
+    font-size: 9.5pt;
+    padding: 5px 10px;
+    margin-top: 10px;
+    border-radius: 3px 3px 0 0;
+    page-break-after: avoid;
+}
+.sala-banda span {
+    float: right;
+    font-weight: normal;
+    font-size: 8pt;
+}
 
-.rep-tabla { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.rep-tabla th { background: #dbe5f1; color: #1e3a5f; font-size: 7.5pt; text-transform: uppercase; padding: 4px 4px; border-bottom: 2px solid #1e3a5f; text-align: left; }
-.rep-tabla td { padding: 3px 4px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; word-wrap: break-word; }
-.rep-tabla tbody tr:nth-child(even) td { background: #f8fafc; }
-.rep-tabla thead { display: table-header-group; }
-.rep-tabla tr { page-break-inside: avoid; }
-.rep-tabla .tc { text-align: center; }
-.c-nro { width: 4%; } .c-cbi { width: 8%; } .c-desc { width: 22%; } .c-tipo { width: 10%; } .c-grupo { width: 9%; }
-.c-marca { width: 9%; } .c-modelo { width: 9%; } .c-serie { width: 10%; } .c-estado { width: 8%; } .c-otras { width: 11%; }
+.rep-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+.rep-tabla th {
+    background: #dbe5f1;
+    color: #1e3a5f;
+    font-size: 7.5pt;
+    text-transform: uppercase;
+    padding: 4px 4px;
+    border-bottom: 2px solid #1e3a5f;
+    text-align: left;
+}
+.rep-tabla td {
+    padding: 3px 4px;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: middle;
+    word-wrap: break-word;
+}
+.rep-tabla tbody tr:nth-child(even) td {
+    background: #f8fafc;
+}
+.rep-tabla thead {
+    display: table-header-group;
+}
+.rep-tabla tr {
+    page-break-inside: avoid;
+}
+.rep-tabla .tc {
+    text-align: center;
+}
+.c-nro {
+    width: 4%;
+}
+.c-cbi {
+    width: 8%;
+}
+.c-desc {
+    width: 22%;
+}
+.c-tipo {
+    width: 10%;
+}
+.c-grupo {
+    width: 9%;
+}
+.c-marca {
+    width: 9%;
+}
+.c-modelo {
+    width: 9%;
+}
+.c-serie {
+    width: 10%;
+}
+.c-estado {
+    width: 8%;
+}
+.c-otras {
+    width: 11%;
+}
 
-.badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 7pt; font-weight: bold; color: #fff; background: #64748b; }
-.badge.nuevo { background: #0d9488; } .badge.bueno { background: #16a34a; } .badge.regular { background: #d97706; } .badge.malo { background: #dc2626; }
+.badge {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 9px;
+    font-size: 7pt;
+    font-weight: bold;
+    color: #fff;
+    background: #64748b;
+}
+.badge.nuevo {
+    background: #0d9488;
+}
+.badge.bueno {
+    background: #16a34a;
+}
+.badge.regular {
+    background: #d97706;
+}
+.badge.malo {
+    background: #dc2626;
+}
 
-.sala-total { text-align: right; font-size: 7.5pt; color: #475569; padding: 3px 4px; }
-.rep-vacio { text-align: center; padding: 24px; font-style: italic; color: #64748b; }
+.sala-total {
+    text-align: right;
+    font-size: 7.5pt;
+    color: #475569;
+    padding: 3px 4px;
+}
+.rep-vacio {
+    text-align: center;
+    padding: 24px;
+    font-style: italic;
+    color: #64748b;
+}
 
-.rep-pie { margin-top: 14px; border-top: 1px solid #cbd5e1; padding-top: 6px; font-size: 7.5pt; color: #64748b; display: flex; justify-content: space-between; }
+.rep-pie {
+    margin-top: 14px;
+    border-top: 1px solid #cbd5e1;
+    padding-top: 6px;
+    font-size: 7.5pt;
+    color: #64748b;
+    display: flex;
+    justify-content: space-between;
+}

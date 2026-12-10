@@ -57,14 +57,19 @@ Route::middleware(['auth'])->group(function () {
         ->name('contexto.institucion');
 
     Route::prefix('almacen/bienes')->name('bienes.')->middleware('permiso:bienes.ver')->group(function () {
-        Route::get('/',                [BienController::class, 'index'])->name('index');
-        Route::post('/',               [BienController::class, 'store'])->middleware('permiso:bienes.registrar')->name('store');
-        Route::post('/importar-excel', [BienController::class, 'importarExcel'])->middleware('permiso:bienes.registrar')->name('importar.excel');
-        Route::get('/plantilla-excel', [BienController::class, 'plantillaExcel'])->name('plantilla.excel');
-        Route::get('/exportar-excel',  [BienController::class, 'exportarExcel'])->name('exportar.excel');
-        Route::get('/exportar-pdf',    [BienController::class, 'exportarPdf'])->name('exportar.pdf');
-        Route::put('/{id}',            [BienController::class, 'update'])->middleware('permiso:bienes.registrar')->name('update');
-        Route::delete('/{id}',         [BienController::class, 'destroy'])->middleware('permiso:bienes.inactivar')->name('destroy');
+        Route::get('/',                             [BienController::class, 'index'])->name('index');
+        Route::get('/buscar-codigo/{codigo}',       [BienController::class, 'buscarPorCodigo'])->name('buscar.codigo');
+        Route::post('/escaneo-remoto',              [BienController::class, 'enviarEscaneoRemoto'])->name('escaneo.remoto.enviar');
+        Route::get('/escaneo-remoto',               [BienController::class, 'leerEscaneoRemoto'])->name('escaneo.remoto.leer');
+        Route::post('/traslado-masivo',             [BienController::class, 'trasladoMasivo'])->middleware('permiso:bienes.registrar')->name('traslado.masivo');
+        Route::get('/traslado-constancia/{token}',  [BienController::class, 'constanciaTraslado'])->name('traslado.constancia');
+        Route::post('/',                            [BienController::class, 'store'])->middleware('permiso:bienes.registrar')->name('store');
+        Route::post('/importar-excel',              [BienController::class, 'importarExcel'])->middleware('permiso:bienes.registrar')->name('importar.excel');
+        Route::get('/plantilla-excel',              [BienController::class, 'plantillaExcel'])->name('plantilla.excel');
+        Route::get('/exportar-excel',               [BienController::class, 'exportarExcel'])->name('exportar.excel');
+        Route::get('/exportar-pdf',                 [BienController::class, 'exportarPdf'])->name('exportar.pdf');
+        Route::put('/{id}',                         [BienController::class, 'update'])->middleware('permiso:bienes.registrar')->name('update');
+        Route::delete('/{id}',                      [BienController::class, 'destroy'])->middleware('permiso:bienes.inactivar')->name('destroy');
     });
 
     Route::prefix('almacen/inventarios')->name('inventarios.')->middleware('permiso:inventarios.ver')->group(function () {
@@ -75,24 +80,27 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/sala/{sala}/bienes', [InventarioController::class, 'bienesDeSala'])->name('sala.bienes');
         Route::patch('/detalles/{detalle}/drelm', [InventarioController::class, 'actualizarDrelm'])
             ->middleware('permiso:inventarios.registrar')->name('detalle.drelm');
+        Route::post('/{inventario}/verificar-codigo', [InventarioController::class, 'verificarCodigo'])
+            ->middleware('permiso:inventarios.registrar')->name('verificar.codigo');
 
-        Route::get('/{inventario}',                [InventarioController::class, 'show'])->name('show');
-        Route::get('/{inventario}/exportar-excel', [InventarioController::class, 'exportarExcel'])->name('exportar.excel');
-        Route::get('/{inventario}/exportar-pdf',   [InventarioController::class, 'exportarPdf'])->name('exportar.pdf');
-        Route::patch('/{inventario}/estado',       [InventarioController::class, 'cambiarEstado'])
+        Route::get('/{inventario}',                    [InventarioController::class, 'show'])->name('show');
+        Route::get('/{inventario}/exportar-excel',     [InventarioController::class, 'exportarExcel'])->name('exportar.excel');
+        Route::get('/{inventario}/exportar-pdf',       [InventarioController::class, 'exportarPdf'])->name('exportar.pdf');
+        Route::get('/{inventario}/exportar-auditoria', [InventarioController::class, 'exportarAuditoriaPdf'])->name('exportar.auditoria');
+        Route::patch('/{inventario}/estado',           [InventarioController::class, 'cambiarEstado'])
             ->middleware('permiso:inventarios.registrar')->name('estado');
     });
 
-    Route::prefix('almacen/tablas/{catalogo}')->name('catalogo.')->middleware('permiso:catalogos.ver')->group(function () {
-        Route::get('/',                [CatalogoController::class, 'index'])->name('index');
+    Route::prefix('almacen/tablas/{catalogo}')->name('catalogo.')->group(function () {
+        Route::get('/',                [CatalogoController::class, 'index'])->middleware('permiso:catalogos.ver')->name('index');
         Route::post('/',               [CatalogoController::class, 'store'])->name('store');
-        Route::put('/{id}',            [CatalogoController::class, 'update'])->name('update');
-        Route::delete('/{id}',         [CatalogoController::class, 'destroy'])->name('destroy');
+        Route::put('/{id}',            [CatalogoController::class, 'update'])->middleware('permiso:catalogos.ver')->name('update');
+        Route::delete('/{id}',         [CatalogoController::class, 'destroy'])->middleware('permiso:catalogos.ver')->name('destroy');
 
-        Route::post('/importar-excel', [CatalogoController::class, 'importarExcel'])->name('importar.excel');
-        Route::get('/plantilla-excel', [CatalogoController::class, 'plantillaExcel'])->name('plantilla.excel');
-        Route::get('/exportar-excel',  [CatalogoController::class, 'exportarExcel'])->name('exportar.excel');
-        Route::get('/exportar-pdf',    [CatalogoController::class, 'exportarPdf'])->name('exportar.pdf');
+        Route::post('/importar-excel', [CatalogoController::class, 'importarExcel'])->middleware('permiso:catalogos.ver')->name('importar.excel');
+        Route::get('/plantilla-excel', [CatalogoController::class, 'plantillaExcel'])->middleware('permiso:catalogos.ver')->name('plantilla.excel');
+        Route::get('/exportar-excel',  [CatalogoController::class, 'exportarExcel'])->middleware('permiso:catalogos.ver')->name('exportar.excel');
+        Route::get('/exportar-pdf',    [CatalogoController::class, 'exportarPdf'])->middleware('permiso:catalogos.ver')->name('exportar.pdf');
     });
 
     Route::resource('usuarios', UsuarioController::class)

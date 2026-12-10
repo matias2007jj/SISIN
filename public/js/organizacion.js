@@ -38,7 +38,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    /* ---------- Doble clic en una fila para abrir su ficha ---------- */
     document.querySelectorAll('tr[data-href]').forEach(function (fila) {
         fila.addEventListener('dblclick', function (ev) {
             if (ev.target.closest('button, form, a')) return;
@@ -46,7 +45,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    /* ---------- Ventana modal única (nuevo / editar) ---------- */
     var modal = document.getElementById('modalRegistro');
     if (!modal) return;
 

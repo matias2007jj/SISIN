@@ -47,7 +47,6 @@ class CatalogoExcelService
         $esSala      = $catalogo === 'sala';
         $esEstado    = $catalogo === 'estado';
 
-        // Definir columnas según el catálogo
         $columnas = ['N°', 'NOMBRE'];
         if (! $esEstado) {
             if ($esSuper) {
@@ -67,7 +66,6 @@ class CatalogoExcelService
         $sheet->setTitle(mb_substr(ucfirst($catalogo) . 's', 0, 31));
         $sheet->setShowGridLines(true);
 
-        // Banner superior institucional
         $institucionNombre = mb_strtoupper((string) ($meta['institucion'] ?? 'SISTEMA DE INVENTARIO - SISIN'), 'UTF-8');
         $sheet->mergeCells("A1:{$ultimaCol}1");
         $sheet->setCellValue('A1', $institucionNombre);
@@ -101,7 +99,6 @@ class CatalogoExcelService
         ]);
         $sheet->getRowDimension(3)->setRowHeight(20);
 
-        // Encabezados de tabla (Fila 5)
         $filaHeader = 5;
         foreach ($columnas as $idx => $encabezado) {
             $colLetra = Coordinate::stringFromColumnIndex($idx + 1);
@@ -115,7 +112,6 @@ class CatalogoExcelService
         ]);
         $sheet->getRowDimension($filaHeader)->setRowHeight(24);
 
-        // Filas de datos
         $fila = $filaHeader + 1;
         $num  = 1;
 
@@ -165,7 +161,6 @@ class CatalogoExcelService
             $sheet->getRowDimension($fila)->setRowHeight(24);
         }
 
-        // Ajuste de ancho de columnas
         $sheet->getColumnDimension('A')->setWidth(7);
         for ($c = 2; $c <= $totalCols; $c++) {
             $colLetra = Coordinate::stringFromColumnIndex($c);
@@ -267,7 +262,6 @@ class CatalogoExcelService
             ]);
         }
 
-        // Detectar índices de columnas en la fila 1
         $cabecera = array_map(fn ($v) =>$this->normalizar((string) $v),$rows[0]);
         $idxNombre = array_search('NOMBRE',$cabecera, true);
         if ($idxNombre === false) {$idxNombre = 0;

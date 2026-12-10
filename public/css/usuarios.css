@@ -1,4 +1,3 @@
-/* Extiende el contenedor principal para mostrar toda la tabla sin recortes */
 main:has(#tablaRegistros),
 section:has(#tablaRegistros),
 div:has(#tablaRegistros) {

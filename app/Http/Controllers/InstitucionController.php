@@ -27,7 +27,6 @@ class InstitucionController extends Controller
 
     public function consultarRuc(string $ruc, ConsultaRucService $servicio)
     {
-        // El RUC es único, incluso entre instituciones eliminadas
         $existente = Institucion::withTrashed()->where('ruc', $ruc)->first();
         if ($existente) {
             $estado = $existente->trashed() ? ' (eliminada)' : '';
@@ -56,7 +55,6 @@ class InstitucionController extends Controller
 
         $programas = $programas->get();
 
-        // El coordinador ve al personal asignado a sus programas
         $esCoordinador   = $user->rolEfectivo() === Usuario::COORDINADOR;
         $idsProgramas    = $programas->pluck('id');
         $miembros        = collect();
@@ -262,7 +260,6 @@ class InstitucionController extends Controller
             'tipo'      => ['required', Rule::in(Institucion::TIPOS)],
             'direccion' => ['nullable', 'string', 'max:150'],
 
-            // Diseño de exportación (Excel / PDF)
             'encabezado'          => ['nullable', 'string', 'max:120'],
             'logo'                => ['nullable', 'image', 'max:2048'],
         ]);

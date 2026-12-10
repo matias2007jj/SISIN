@@ -252,7 +252,6 @@ class UsuarioController extends Controller
             $q->where('institucion_id', $id);
         }
 
-        // El superusuario solo ve y gestiona a los administradores de las instituciones
         if (auth()->user()->esSuperusuario()) {
             $q->whereIn('tipo_usuario', [Usuario::ADMIN_INSTITUCION, 'ADMINISTRADOR']);
         }
@@ -388,7 +387,6 @@ class UsuarioController extends Controller
                 ->update(['coordinador_id' => $personalId]);
         }
 
-        // El asistente queda como T1 (diurno) o T2 (nocturno) en cada uno de sus programas
         if ($rol === Usuario::ASISTENTE && in_array($turno, ['T1', 'T2'], true) && $ids) {
             $columna = $turno === 'T2' ? 'asistente_t2_id' : 'asistente_t1_id';
             $otra    = $turno === 'T2' ? 'asistente_t1_id' : 'asistente_t2_id';

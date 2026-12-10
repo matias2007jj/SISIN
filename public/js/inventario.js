@@ -1,6 +1,5 @@
 document.addEventListener('DOMContentLoaded', function () {
 
-    // ---------- Formulario "Nuevo inventario" ----------
     var form = document.getElementById('formInventario');
     if (form) {
         var selPrograma = document.getElementById('inv_programa');
@@ -83,7 +82,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (selSala.value) cargarBienes();
     }
 
-    // ---------- Reporte: N° DRELM editable ----------
+    //Reporte DRELM
     document.querySelectorAll('input.js-drelm').forEach(function (input) {
         input.addEventListener('change', function () {
             input.classList.remove('guardado', 'error');
@@ -101,7 +100,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    // ---------- Reporte: Separar Estaciones PC (de 4 en 4) y Otros Equipos (de 20 en 20) ----------
     var headersGrupo = Array.prototype.slice.call(document.querySelectorAll('.js-grupo-header'));
 
     if (headersGrupo.length) {
